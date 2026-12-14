@@ -22,6 +22,7 @@ TOOLS = [
     {"name": "web_search", "description": "Search the web with configured provider quotas and source citations.",
      "inputSchema": {"type": "object", "properties": {
          "query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 20},
+         "max_attempts": {"type": "integer", "minimum": 1, "maximum": 6},
          "recency": {"type": "string"}, "provider": {"type": "string"},
          "category": {"type": "string", "enum": ["general", "research", "news", "developer", "books"]},
          "language": {"type": "string"},
@@ -41,8 +42,16 @@ TOOLS = [
     {"name": "chat", "description": "Call a configured model; tool calls in replies are inert data.",
      "inputSchema": {"type": "object", "properties": {
          "provider": {"type": "string"}, "model": {"type": "string"},
-         "messages": {"type": "array"}, "max_tokens": {"type": "integer"},
-         "tools": {"type": "array"}}, "required": ["messages"]}},
+         "messages": {"type": "array"},
+         "max_tokens": {"type": "integer", "minimum": 1, "maximum": 8192},
+         "temperature": {"type": "number", "minimum": 0, "maximum": 2},
+         "tools": {"type": "array"}, "reasoning_effort": {"type": "string",
+             "enum": ["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"]},
+         "session_id": {"type": "string", "minLength": 1, "maxLength": 180,
+             "pattern": "^[A-Za-z0-9_.:-]{1,180}$",
+             "description": "Stable conversation ID; required by OpenCode Go."},
+         "region": {"type": "string",
+             "description": "Optional provider endpoint region when supported."}}, "required": ["messages"]}},
     {"name": "generate_setup", "description": "Generate connection code for Python, TypeScript, Swift or curl.",
      "inputSchema": {"type": "object", "properties": {
          "provider": {"type": "string"}, "language": {"type": "string"},
@@ -72,7 +81,7 @@ class MCPServer:
         if name == "list_model_reference":
             return self.service.reference.list(arguments["provider"], refresh=arguments.get("refresh") is True)
         if name == "free_models":
-            return free_catalog(self.service.chat.transport)
+            return free_catalog(self.service.chat.transport, store=self.service.store, tenant="mcp")
         if name == "chat":
             return self.service.chat.chat({**arguments, "stream": False}, tenant="mcp")
         if name == "generate_setup":
@@ -90,9 +99,19 @@ class MCPServer:
         ident = request.get("id")
         if "id" not in request:
             return None  # notifications, including notifications/initialized
-        params = request.get("params") or {}
-        meta = params.get("_meta") or {} if isinstance(params, dict) else {}
-        protocol = meta.get("io.modelcontextprotocol/protocolVersion") if isinstance(meta, dict) else None
+        params = request.get("params", {})
+        if params is None:
+            params = {}
+        if not isinstance(params, dict):
+            return {"jsonrpc": "2.0", "id": ident,
+                    "error": {"code": -32602, "message": "params must be an object"}}
+        meta = params.get("_meta", {})
+        if meta is None:
+            meta = {}
+        if not isinstance(meta, dict):
+            return {"jsonrpc": "2.0", "id": ident,
+                    "error": {"code": -32602, "message": "_meta must be an object"}}
+        protocol = meta.get("io.modelcontextprotocol/protocolVersion")
         modern = protocol is not None or method == "server/discover"
         if protocol is not None and protocol != "2026-07-28":
             return {"jsonrpc": "2.0", "id": ident, "error": {
@@ -104,8 +123,9 @@ class MCPServer:
                 "code": -32602, "message": "missing client capabilities"}}
         try:
             if method == "initialize":
-                params = request.get("params") or {}
                 version = params.get("protocolVersion", "2025-03-26")
+                if not isinstance(version, str):
+                    raise InvalidRequest("protocolVersion must be a string")
                 result = {"protocolVersion": version, "capabilities": {"tools": {}},
                           "serverInfo": {"name": "ai-core", "version": __version__}}
             elif method == "server/discover":
@@ -123,8 +143,10 @@ class MCPServer:
             elif method == "tools/list":
                 result = {"tools": TOOLS}
             elif method == "tools/call":
-                params = request.get("params") or {}
-                value = self.call_tool(params.get("name", ""), params.get("arguments") or {})
+                name = params.get("name", "")
+                if not isinstance(name, str) or not name:
+                    raise InvalidRequest("tool name must be a non-empty string")
+                value = self.call_tool(name, params.get("arguments", {}))
                 result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False)}],
                           "structuredContent": value, "isError": False}
             else:

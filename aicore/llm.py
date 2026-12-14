@@ -13,10 +13,11 @@ import uuid
 from urllib.parse import quote
 
 from .errors import InvalidRequest, MissingCredential, ProviderUnavailable
-from .models import credential_headers
+from .models import ModelCatalog, credential_headers
 from .registry import get_provider
 from .store import Store
 from .transport import Transport
+from .copilot import CopilotCLIAdapter
 from .free import LOCAL_PROVIDERS, choose_free_model, local_is_unmetered, free_cloud_route
 
 MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9_./:+-]{1,180}$")
@@ -39,6 +40,9 @@ def validate_chat(raw: dict) -> dict:
             raise InvalidRequest("invalid message role")
         if not isinstance(message.get("content", ""), (str, list, type(None))):
             raise InvalidRequest("invalid message content")
+        for field in ("reasoning_content", "encrypted_content"):
+            if field in message and not isinstance(message[field], (str, type(None))):
+                raise InvalidRequest("invalid provider reasoning metadata")
     max_tokens = raw.get("max_tokens", 1024)
     if type(max_tokens) is not int or not 1 <= max_tokens <= 8192:
         raise InvalidRequest("max_tokens must be 1..8192")
@@ -50,6 +54,14 @@ def validate_chat(raw: dict) -> dict:
         raise InvalidRequest("tools must contain no more than 32 definitions")
     if type(raw.get("stream", False)) is not bool:
         raise InvalidRequest("stream must be boolean")
+    effort = raw.get("reasoning_effort", "auto")
+    if not isinstance(effort, str) or effort not in {
+            "auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"}:
+        raise InvalidRequest("invalid reasoning_effort")
+    session_id = raw.get("session_id")
+    if session_id is not None and (not isinstance(session_id, str) or
+                                   not re.fullmatch(r"[A-Za-z0-9_.:-]{1,180}", session_id)):
+        raise InvalidRequest("invalid session_id")
     try:
         encoded = json.dumps(raw, allow_nan=False).encode("utf-8")
     except (TypeError, ValueError):
@@ -125,8 +137,42 @@ def _gemini_messages(messages: list[dict]) -> tuple[str, list[dict]]:
     return "\n\n".join(system), contents
 
 
-def _build_request(raw: dict, stream: bool) -> tuple[str, str, dict, dict, str]:
+def _map_reasoning_effort(provider_id: str, model_id: str, requested: str,
+                          model_capabilities: dict | None) -> str | bool:
+    detail = (model_capabilities or {}).get("reasoning_effort")
+    levels = detail.get("supported_levels") if isinstance(detail, dict) else None
+    if provider_id == "deepseek" and model_id in {"deepseek-flash", "deepseek-v4-pro"}:
+        # These model IDs are explicitly documented by DeepSeek's current model
+        # catalog, even when a prior catalog request has not populated the cache.
+        levels = ["none", "low", "high", "max"]
+    if not isinstance(levels, list) or not (detail and detail.get("verified") is True) and provider_id != "deepseek":
+        raise InvalidRequest("this model has no verified reasoning-effort capability")
+    if requested in levels:
+        if provider_id in {"ollama-local", "ollama-cloud"} and requested == "none":
+            controls = (model_capabilities or {}).get("thinking_controls")
+            values = controls.get("values") if isinstance(controls, dict) else []
+            return False if isinstance(values, list) and False in values else requested
+        return requested
+    if provider_id == "deepseek":
+        aliases = {"minimal": "low", "medium": "high", "xhigh": "high"}
+        mapped = aliases.get(requested)
+        if mapped in levels:
+            return mapped
+    if provider_id in {"ollama-local", "ollama-cloud"}:
+        if requested == "minimal" and "low" in levels:
+            return "low"
+        if requested == "xhigh":
+            for candidate in ("xhigh", "max", "high"):
+                if candidate in levels:
+                    return candidate
+    raise InvalidRequest("reasoning_effort is not supported by this model")
+
+
+def _build_request(raw: dict, stream: bool, *,
+                   model_capabilities: dict | None = None) -> tuple[str, str, dict, dict, str]:
     provider = get_provider(raw["provider"])
+    if provider.protocol == "copilot-cli":
+        raise InvalidRequest("Copilot CLI requests use the isolated CLI adapter")
     if provider.protocol == "catalog-only":
         raise InvalidRequest("this provider's models require a selected native protocol")
     model, proto = raw["model"], provider.protocol
@@ -138,8 +184,16 @@ def _build_request(raw: dict, stream: bool) -> tuple[str, str, dict, dict, str]:
     if provider.auth != "none" and not key:
         raise MissingCredential("configure " + provider.key_env + " before calling " + provider.id)
     headers = credential_headers(provider, key)
+    if provider.id == "opencode-go":
+        session_id = raw.get("session_id")
+        if not session_id:
+            raise InvalidRequest("OpenCode Go requires a stable session_id")
+        headers["x-opencode-session"] = session_id
     messages = raw["messages"]
     maximum = raw.get("max_tokens", 1024)
+    effort = raw.get("reasoning_effort", "auto")
+    if effort != "auto" and proto not in {"openai", "ollama"}:
+        raise InvalidRequest("this protocol does not support a verified reasoning-effort mapping")
     if proto == "openai":
         url = base + "/chat/completions"
         body = {"model": model, "messages": messages, "stream": stream}
@@ -153,11 +207,11 @@ def _build_request(raw: dict, stream: bool) -> tuple[str, str, dict, dict, str]:
             body["tool_choice"] = raw["tool_choice"]
         if stream:
             body["stream_options"] = {"include_usage": True}
-        if "reasoning_effort" in raw:
-            if not isinstance(raw["reasoning_effort"], str) or raw["reasoning_effort"] not in {
-                    "none", "minimal", "low", "medium", "high", "xhigh"}:
-                raise InvalidRequest("invalid reasoning_effort")
-            body["reasoning_effort"] = raw["reasoning_effort"]
+        if effort != "auto":
+            mapped = _map_reasoning_effort(provider.id, model, effort, model_capabilities)
+            body["reasoning_effort"] = mapped
+            if provider.id in {"deepseek", "volcengine-ark"}:
+                body["thinking"] = {"type": "disabled" if mapped in {"none", "minimal"} else "enabled"}
     elif proto == "anthropic":
         url = base + "/messages"
         system, converted = _anthropic_messages(messages)
@@ -194,6 +248,9 @@ def _build_request(raw: dict, stream: bool) -> tuple[str, str, dict, dict, str]:
             body["options"]["temperature"] = raw["temperature"]
         if "tools" in raw:
             body["tools"] = raw["tools"]
+        if effort != "auto":
+            body["think"] = _map_reasoning_effort(
+                provider.id, model, effort, model_capabilities)
     else:
         raise InvalidRequest("unsupported provider protocol")
     return url, proto, headers, body, model
@@ -203,12 +260,16 @@ def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
     finish = "stop"
     calls = []
     content = ""
+    opaque = {}
     if proto == "openai":
         choices = data.get("choices") or []
         choice = choices[0] if choices else {}
         msg = choice.get("message") or {}
         content = msg.get("content") or ""
         calls = msg.get("tool_calls") or []
+        for field in ("reasoning_content", "encrypted_content", "refusal"):
+            if field in msg:
+                opaque[field] = msg[field]
         finish = choice.get("finish_reason") or "stop"
         usage = data.get("usage") or {}
         inp, out = usage.get("prompt_tokens"), usage.get("completion_tokens")
@@ -243,7 +304,7 @@ def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
         inp, out = data.get("prompt_eval_count"), data.get("eval_count")
     else:
         raise InvalidRequest("unsupported response protocol")
-    message = {"role": "assistant", "content": content, "tool_calls": calls}
+    message = {"role": "assistant", "content": content, "tool_calls": calls, **opaque}
     return {"id": data.get("id") or "chatcmpl-" + uuid.uuid4().hex,
             "object": "chat.completion", "provider": provider, "model": model,
             "choices": [{"index": 0, "message": message,
@@ -353,40 +414,85 @@ def _stream_objects(proto: str, response):
 
 class ChatGateway:
     def __init__(self, store: Store, transport: Transport | None = None, *,
-                 timeout=60, daily_limit=0, free_cloud_daily_limit=20):
+                 timeout=60, daily_limit=0, free_cloud_daily_limit=20,
+                 copilot_cli: CopilotCLIAdapter | None = None):
         self.store, self.transport, self.timeout = store, transport or Transport(), timeout
         self.daily_limit = daily_limit  # zero disables ordinary billable cloud requests
         self.free_cloud_daily_limit = free_cloud_daily_limit
+        self.models = ModelCatalog(store, self.transport, timeout=min(timeout, 20))
+        self.copilot_cli = copilot_cli or CopilotCLIAdapter(timeout=timeout)
 
-    def _prepare(self, data: dict) -> dict:
+    def _prepare(self, data: dict, *, tenant: str = "local") -> dict:
         if not isinstance(data, dict):
             raise InvalidRequest("chat request must be an object")
         provider, model = data.get("provider", "auto"), data.get("model", "auto")
+        validation_data = {**data, "provider": provider, "model": "auto" if model is None else model}
+        raw = validate_chat(validation_data)
         if provider == "auto":
             if model not in ("auto", None):
                 raise InvalidRequest("auto provider requires auto model selection")
             chosen_provider, chosen_model = choose_free_model(
-                self.transport, timeout=min(self.timeout, 4))
-            data = {**data, "provider": chosen_provider, "model": chosen_model}
+                self.transport, timeout=min(self.timeout, 4), store=self.store, tenant=tenant)
+            raw = {**raw, "provider": chosen_provider, "model": chosen_model}
         elif provider in LOCAL_PROVIDERS and model in ("auto", None):
             chosen_provider, chosen_model = choose_free_model(
                 self.transport, preferred_provider=provider,
-                timeout=min(self.timeout, 4))
-            data = {**data, "provider": chosen_provider, "model": chosen_model}
-        return validate_chat(data)
+                timeout=min(self.timeout, 4), store=self.store, tenant=tenant)
+            raw = {**raw, "provider": chosen_provider, "model": chosen_model}
+        if raw["provider"] in LOCAL_PROVIDERS:
+            catalog = self.models.list(raw["provider"], tenant=tenant)
+            found = next((item for item in catalog["models"] if item["id"] == raw["model"]), None)
+            if (found is None and raw["provider"] == "ollama-local"
+                    and ":" not in raw["model"]):
+                latest_id = raw["model"] + ":latest"
+                candidate = next((item for item in catalog["models"]
+                                  if item["id"] == latest_id), None)
+                # Preserve Ollama's documented omitted-tag convention only when
+                # the exact latest tag is a local model. Never infer a cloud proxy.
+                if candidate and not (candidate.get("capabilities") or {}).get("metered_proxy"):
+                    found = candidate
+                    raw = {**raw, "model": latest_id}
+            if not found:
+                raise InvalidRequest("select an exact model listed by the local provider")
+            raw["_metered_proxy"] = bool((found.get("capabilities") or {}).get("metered_proxy"))
+        return validate_chat(raw)
 
-    def _reserve(self, tenant: str, provider: str, model: str):
-        if local_is_unmetered(provider, model):
+    def _reserve(self, tenant: str, provider: str, model: str, *, metered_proxy=False):
+        if local_is_unmetered(provider, model) and not metered_proxy:
             return None
         if free_cloud_route(provider, model):
             return self.store.reserve("llm:free", tenant, self.free_cloud_daily_limit)
         return self.store.reserve("llm:global", tenant, self.daily_limit)
 
     def chat(self, data: dict, *, tenant: str = "local") -> dict:
-        raw = self._prepare(data)
-        url, proto, headers, body, model = _build_request(raw, stream=False)
+        raw = self._prepare(data, tenant=tenant)
         provider = raw["provider"]
-        ticket = self._reserve(tenant, provider, model)
+        model = raw["model"]
+        provider_profile = get_provider(provider)
+        if provider_profile.protocol == "copilot-cli":
+            ticket = self._reserve(tenant, provider, model)
+            usage = None
+            status = "failed"
+            try:
+                result = self.copilot_cli.chat(raw)
+                usage = result["usage"]
+                status = "success"
+                return result
+            finally:
+                if ticket is not None:
+                    self.store.finish(ticket, status)
+                self.store.record_llm(tenant, provider, model,
+                                      usage.get("prompt_tokens") if usage else None,
+                                      usage.get("completion_tokens") if usage else None)
+        region = raw.get("region")
+        model_meta = self.models.cached_model(provider, model, tenant=tenant, region=region)
+        if (provider_profile.protocol == "ollama" and raw.get("reasoning_effort", "auto") != "auto"):
+            model_meta = self.models.model_capabilities(
+                provider, model, tenant=tenant, region=region, discover=True) or model_meta
+        url, proto, headers, body, model = _build_request(
+            raw, stream=False, model_capabilities=(model_meta or {}).get("capabilities"))
+        ticket = self._reserve(tenant, provider, model,
+                               metered_proxy=raw.get("_metered_proxy", False))
         usage = None
         status = "failed"
         try:
@@ -403,13 +509,23 @@ class ChatGateway:
                                   usage.get("completion_tokens") if usage else None)
 
     def stream(self, data: dict, *, tenant: str = "local"):
-        raw = self._prepare({**data, "stream": True})
-        url, proto, headers, body, model = _build_request(raw, stream=True)
+        raw = self._prepare({**data, "stream": True}, tenant=tenant)
         provider = raw["provider"]
+        if get_provider(provider).protocol == "copilot-cli":
+            raise InvalidRequest("GitHub Copilot CLI does not provide gateway streaming")
+        model = raw["model"]
+        model_meta = self.models.cached_model(provider, model, tenant=tenant, region=raw.get("region"))
+        if (get_provider(provider).protocol == "ollama" and
+                raw.get("reasoning_effort", "auto") != "auto"):
+            model_meta = self.models.model_capabilities(
+                provider, model, tenant=tenant, region=raw.get("region"), discover=True) or model_meta
+        url, proto, headers, body, model = _build_request(
+            raw, stream=True, model_capabilities=(model_meta or {}).get("capabilities"))
         reply_id = "chatcmpl-" + uuid.uuid4().hex
         counts = {"prompt_tokens": None, "completion_tokens": None}
         def generate():
-            ticket = self._reserve(tenant, provider, model)
+            ticket = self._reserve(tenant, provider, model,
+                                   metered_proxy=raw.get("_metered_proxy", False))
             status = "failed"
             try:
                 with self.transport.open("POST", url, headers=headers, body=body, timeout=self.timeout) as response:

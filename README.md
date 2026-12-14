@@ -11,8 +11,8 @@ A lightweight, MIT-licensed AI integration core for multiple applications.
 
 ## Features
 
-- 22 model-provider profiles, official model discovery and free-model discovery
-- Chat, tool calls, normalized streaming and OpenAI/Anthropic/Gemini/Ollama adapters
+- 24 model-provider profiles, on-demand official model discovery and free-model discovery
+- Chat, tool calls, normalized streaming, model-aware reasoning controls and OpenAI/Anthropic/Gemini/Ollama adapters
 - 19 search sources: credential-free public sources, opt-in keyed APIs and self-hosted search
 - Authenticated REST gateway, MCP tools, safe HTTPS reader, caching and usage quotas
 - Python, TypeScript, Swift and Kotlin clients; Docker or local deployment

@@ -10,8 +10,11 @@ class FakeTransport:
         self.calls = []
     def request_json(self, method, url, **kwargs):
         self.calls.append((method, url, kwargs))
+        if url.endswith("/api/show"):
+            return {"thinking": {"values": ["low", "medium", "high"], "default": "medium"},
+                    "capabilities": ["completion", "thinking"]}
         if "/api/tags" in url:
-            return {"models": [{"name": "llama3.2:latest"}]}
+            return {"models": [{"name": "llama3.2:latest"}, {"name": "gpt-oss:latest"}]}
         if "generativelanguage" in url:
             return {"models": [{"name": "models/gemini-2.5-flash",
                                 "supportedGenerationMethods": ["generateContent"]}]}
@@ -54,6 +57,40 @@ class ModelsTests(unittest.TestCase):
             result = self.catalog.list("gemini")
         self.assertEqual(result["models"][0]["id"], "gemini-2.5-flash")
         self.assertTrue(result["models"][0]["capabilities_verified"])
+
+    def test_provider_endpoints_and_region(self):
+        self.assertEqual(self.catalog.list("opencode-zen")["models"][0]["id"], "deepseek-chat")
+        self.assertTrue(self.transport.calls[-1][1].startswith("https://opencode.ai/inference/v1/models"))
+        with patch.dict(os.environ, {"TENCENT_TOKENHUB_API_KEY": "fake"}):
+            self.catalog.list("tencent-tokenhub", region="intl")
+        self.assertEqual(self.transport.calls[-1][1],
+                         "https://tokenhub-intl.tencentmaas.com/v1/models")
+
+    def test_deepseek_none_is_provider_specific(self):
+        from aicore.models import _reasoning_levels
+        row = {"effort": {"supported_levels": ["low", "high", "max"]}}
+        self.assertEqual(_reasoning_levels(row, "deepseek", "deepseek-flash"),
+                         ["none", "low", "high", "max"])
+        self.assertEqual(_reasoning_levels(row, "opencode-zen", "model-a"),
+                         ["low", "high", "max"])
+
+    def test_ollama_show_capabilities_cached_on_demand(self):
+        self.catalog.list("ollama-local")
+        before = len(self.transport.calls)
+        model = self.catalog.model_capabilities("ollama-local", "gpt-oss:latest")
+        again = self.catalog.model_capabilities("ollama-local", "gpt-oss:latest")
+        self.assertEqual(len(self.transport.calls), before + 1)
+        self.assertEqual(model["capabilities"]["reasoning_effort"], {
+            "supported_levels": ["low", "medium", "high"], "parameter": "think",
+            "verified": True, "source": "ollama_api_show"})
+        self.assertEqual(again["capabilities"]["thinking_controls"]["default"], "medium")
+
+    def test_reasoning_effort_is_published_for_known_deepseek_model(self):
+        model = self.catalog.model_capabilities("deepseek", "deepseek-flash")
+        self.assertEqual(model["capabilities"]["reasoning_effort"]["supported_levels"],
+                         ["none", "low", "high", "max"])
+        self.assertEqual(model["capabilities"]["reasoning_effort"]["source"],
+                         "documented_deepseek_model_family")
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from html import unescape
@@ -139,6 +140,13 @@ class SearchQuery:
         return cls(query.strip(), limit, recency, language, provider, mode, attempts, category)
 
 
+@dataclass
+class _PendingSearch:
+    event: threading.Event
+    result: dict | None = None
+    error: BaseException | None = None
+
+
 def _get(obj, *keys):
     for key in keys:
         if isinstance(obj, dict):
@@ -254,9 +262,15 @@ def _filter_recency(rows: list[dict], recency: str | None) -> list[dict]:
 
 
 class SearchRouter:
-    def __init__(self, settings: Settings, store: Store, transport: Transport | None = None):
+    def __init__(self, settings: Settings, store: Store, transport: Transport | None = None,
+                 *, max_concurrency: int = 4):
+        if type(max_concurrency) is not int or not 1 <= max_concurrency <= 8:
+            raise ValueError("max_concurrency must be 1..8")
         self.settings, self.store = settings, store
         self.transport = transport or Transport()
+        self._provider_slots = threading.BoundedSemaphore(max_concurrency)
+        self._inflight_lock = threading.Lock()
+        self._inflight: dict[str, _PendingSearch] = {}
 
     def search(self, raw: dict, tenant: str = "local") -> dict:
         q = SearchQuery.parse(raw)
@@ -272,11 +286,45 @@ class SearchRouter:
                        SEARCH_PROVIDERS[p].get("categories", ["general"])]
         key_data = {"tenant": tenant, "query": q.query, "limit": q.limit, "recency": q.recency,
                     "lang": q.language, "category": q.category, "providers": enabled, "mode": q.mode,
-                    "metered": self.settings.search_allow_metered}
+                    "max_attempts": q.max_attempts, "metered": self.settings.search_allow_metered}
         cache_key = hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()
         cached = self.store.cache_get(cache_key)
         if cached:
             return {**cached, "cached": True, "attempts": 0}
+        with self._inflight_lock:
+            pending = self._inflight.get(cache_key)
+            leader = pending is None
+            if leader:
+                pending = _PendingSearch(threading.Event())
+                self._inflight[cache_key] = pending
+        if not leader:
+            pending.event.wait()
+            if pending.error is not None:
+                raise pending.error
+            if pending.result is None:
+                raise ProviderUnavailable("shared search did not produce a result")
+            return {**pending.result, "cached": True, "attempts": 0}
+        try:
+            # A preceding leader may have populated the persistent cache between
+            # our initial lookup and registration in the in-flight map.
+            cached = self.store.cache_get(cache_key)
+            if cached:
+                result = {**cached, "cached": True, "attempts": 0}
+            else:
+                result = self._search_uncached(q, tenant, enabled, cache_key)
+            pending.result = result
+            return result
+        except BaseException as exc:
+            pending.error = exc
+            raise
+        finally:
+            with self._inflight_lock:
+                if self._inflight.get(cache_key) is pending:
+                    del self._inflight[cache_key]
+            pending.event.set()
+
+    def _search_uncached(self, q: SearchQuery, tenant: str,
+                         enabled: list[str], cache_key: str) -> dict:
         attempted, failures, all_hits, used, warnings = 0, [], [], [], []
         for provider in enabled:
             if attempted >= q.max_attempts:
@@ -309,7 +357,8 @@ class SearchRouter:
                 continue
             attempted += 1
             try:
-                hits = _call(provider, q, key, self.transport, self.settings.timeout_seconds)
+                with self._provider_slots:
+                    hits = _call(provider, q, key, self.transport, self.settings.timeout_seconds)
                 self.store.finish(attempt, "success")
                 if q.recency in {"90d"} and provider in {"firecrawl", "brave"}:
                     warnings.append(provider + ": no equivalent upstream 90-day filter; locally filtered dated results")
@@ -324,9 +373,17 @@ class SearchRouter:
             except UpstreamError as exc:
                 self.store.finish(attempt, "http_" + str(exc.status_code))
                 failures.append({"provider": provider, "reason": "http_" + str(exc.status_code)})
-                if exc.status_code in (402, 429):
-                    self.store.set_cooldown(provider, exc.retry_after or (86400 if exc.status_code == 402 else 60))
-            except (ProviderUnavailable, InvalidRequest) as exc:
+                if exc.status_code == 402:
+                    self.store.set_cooldown(provider, exc.retry_after or 86400)
+                elif exc.status_code == 429:
+                    self.store.set_cooldown(provider, exc.retry_after or 60)
+                elif 400 <= exc.status_code < 500 or exc.status_code >= 500:
+                    self.store.set_cooldown(provider, exc.retry_after or 30)
+            except ProviderUnavailable as exc:
+                self.store.finish(attempt, "error")
+                failures.append({"provider": provider, "reason": exc.code})
+                self.store.set_cooldown(provider, 30)
+            except InvalidRequest as exc:
                 self.store.finish(attempt, "error")
                 failures.append({"provider": provider, "reason": exc.code})
         unique = []

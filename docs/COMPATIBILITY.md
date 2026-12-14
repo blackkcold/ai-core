@@ -6,7 +6,12 @@
 - `anthropic` — native Messages mapping; text and tool calls, not full multimodal parity.
 - `gemini` — native generateContent mapping; text and tool calls, not full multimodal parity.
 - `ollama` — native local or cloud chat, with NDJSON streaming; local cloud-proxied IDs may cost money.
+- `copilot-cli` — isolated official GitHub Copilot CLI in text-only, non-streaming mode. The exact model ID is entered manually; the selected model controls which CLI effort levels are accepted.
 - `catalog-only` — listing/metadata only; invocation is not supported until a native adapter is implemented.
+
+## Reasoning effort
+
+The v1 `reasoning_effort` request field is optional and defaults to `auto`, which sends no effort override. Explicit levels require verified per-model metadata or a documented provider/model mapping. DeepSeek uses the official OpenAI-compatible field and `thinking` toggle; Ollama's native adapter uses the selected model's exact `/api/show` `thinking.values` via `think`. A model with no published support rejects an explicit override. OpenCode Go additionally requires a stable caller-provided `session_id`, forwarded as `x-opencode-session`.
 
 A registered provider does **not** prove a valid account, model permission, enabled tools or live compatibility. Live connection tests require operator credentials and explicit consent.
 

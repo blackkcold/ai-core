@@ -48,21 +48,31 @@ def free_cloud_route(provider_id: str, model: str) -> bool:
     return provider_id == "openrouter" and model == "openrouter/free"
 
 
-def _local_models(provider_id: str, transport, *, timeout=4) -> list[dict]:
-    provider = get_provider(provider_id)
+def _local_models(provider_id: str, transport, *, timeout=4, store=None,
+                  refresh=False, tenant="local") -> list[dict]:
     try:
-        result = transport.request_json(
-            "GET", provider.models_url, timeout=timeout)
-        models = _normalized(provider, result)
-        return [row for row in models if local_is_unmetered(provider_id, row["id"])]
+        if store is not None:
+            from .models import ModelCatalog
+            result = ModelCatalog(store, transport, timeout=timeout).list(
+                provider_id, refresh=refresh, tenant=tenant)
+            models = result["models"]
+        else:
+            provider = get_provider(provider_id)
+            result = transport.request_json("GET", provider.model_endpoint(), timeout=timeout)
+            models = _normalized(provider, result)
+        return [row for row in models
+                if local_is_unmetered(provider_id, row["id"])
+                and not (row.get("capabilities") or {}).get("metered_proxy")]
     except (ProviderUnavailable, UpstreamError, InvalidRequest, OSError, ValueError):
         return []
 
 
-def local_status(transport, *, timeout=4) -> list[dict]:
+def local_status(transport, *, timeout=4, store=None, refresh=False,
+                 tenant="local") -> list[dict]:
     states = []
     for provider in LOCAL_PROVIDERS:
-        models = _local_models(provider, transport, timeout=timeout)
+        models = _local_models(provider, transport, timeout=timeout, store=store,
+                               refresh=refresh, tenant=tenant)
         states.append({
             "provider": provider, "requires_api_key": False,
             "engine_ready": bool(models), "models": models,
@@ -71,9 +81,11 @@ def local_status(transport, *, timeout=4) -> list[dict]:
     return states
 
 
-def free_catalog(transport, *, timeout=4) -> dict:
+def free_catalog(transport, *, timeout=4, store=None, refresh=False,
+                 tenant="local") -> dict:
     return {
-        "local": local_status(transport, timeout=timeout),
+        "local": local_status(transport, timeout=timeout, store=store, refresh=refresh,
+                              tenant=tenant),
         "cloud": list(FREE_CLOUD),
         "default_policy": "local-first; optionally OpenRouter's explicit free route if keyed",
         "note": "Free tiers are not anonymous. No local runtime means no guaranteed keyless LLM.",
@@ -81,12 +93,14 @@ def free_catalog(transport, *, timeout=4) -> dict:
 
 
 def choose_free_model(transport, *, preferred_provider: str | None = None,
-                      timeout=4) -> tuple[str, str]:
+                      timeout=4, store=None, refresh=False,
+                      tenant="local") -> tuple[str, str]:
     order = [preferred_provider] if preferred_provider else list(LOCAL_PROVIDERS)
     for provider in order:
         if provider not in LOCAL_PROVIDERS:
             raise InvalidRequest("unsupported default local provider")
-        models = _local_models(provider, transport, timeout=timeout)
+        models = _local_models(provider, transport, timeout=timeout, store=store,
+                               refresh=refresh, tenant=tenant)
         if models:
             preference = os.getenv("AI_CORE_LOCAL_MODEL", "").strip()
             chosen = next((m for m in models if m["id"] == preference), models[0])

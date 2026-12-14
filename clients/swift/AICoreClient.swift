@@ -49,11 +49,23 @@ public struct AICoreClient {
         try await request("/v1/providers")
     }
 
-    public func models(provider: String, refresh: Bool = false) async throws -> Data {
-        try await request("/v1/models", query: [
-            URLQueryItem(name: "provider", value: provider),
-            URLQueryItem(name: "refresh", value: refresh ? "1" : "0")
-        ])
+    public func models(provider: String, refresh: Bool = false,
+                       region: String? = nil) async throws -> Data {
+        var query = [URLQueryItem(name: "provider", value: provider),
+                     URLQueryItem(name: "refresh", value: refresh ? "1" : "0")]
+        if let region { query.append(URLQueryItem(name: "region", value: region)) }
+        return try await request("/v1/models", query: query)
+    }
+
+    public func modelCapabilities(provider: String, model: String? = nil,
+                                  region: String? = nil) async throws -> Data {
+        guard provider.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil else {
+            throw URLError(.badURL)
+        }
+        var query: [URLQueryItem] = []
+        if let model { query.append(URLQueryItem(name: "model", value: model)) }
+        if let region { query.append(URLQueryItem(name: "region", value: region)) }
+        return try await request("/v1/providers/\(provider)/capabilities", query: query)
     }
 
     public func search(_ query: String, limit: Int = 6,
@@ -70,13 +82,18 @@ public struct AICoreClient {
     }
 
     public func chat(provider: String = "auto", model: String = "auto",
-                     messages: [[String: Any]]) async throws -> Data {
-        try await request("/v1/chat/completions", method: "POST",
-                          body: ["provider": provider, "model": model, "messages": messages])
+                     messages: [[String: Any]], reasoningEffort: String? = nil,
+                     sessionID: String? = nil, region: String? = nil) async throws -> Data {
+        var body: [String: Any] = ["provider": provider, "model": model, "messages": messages]
+        if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        if let sessionID { body["session_id"] = sessionID }
+        if let region { body["region"] = region }
+        return try await request("/v1/chat/completions", method: "POST",
+                                 body: body)
     }
 
-    public func freeModels() async throws -> Data {
-        try await request("/v1/free/models")
+    public func freeModels(refresh: Bool = false) async throws -> Data {
+        try await request("/v1/free/models", query: refresh ? [URLQueryItem(name: "refresh", value: "1")] : [])
     }
 
     public func searchProviders() async throws -> Data {
@@ -91,6 +108,8 @@ public struct AICoreClient {
     @available(macOS 12.0, iOS 15.0, *)
     public func streamChat(provider: String = "auto", model: String = "auto",
                            messages: [[String: Any]],
+                           reasoningEffort: String? = nil,
+                           sessionID: String? = nil, region: String? = nil,
                            onEvent: @escaping (Data) -> Void) async throws {
         let url = baseURL.appendingPathComponent("v1/chat/completions")
         var req = URLRequest(url: url)
@@ -103,10 +122,14 @@ public struct AICoreClient {
         if let project {
             req.setValue(project, forHTTPHeaderField: "X-AI-Core-Project")
         }
-        req.httpBody = try JSONSerialization.data(withJSONObject: [
+        var body: [String: Any] = [
             "provider": provider, "model": model,
             "messages": messages, "stream": true
-        ])
+        ]
+        if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        if let sessionID { body["session_id"] = sessionID }
+        if let region { body["region"] = region }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
         guard let http = response as? HTTPURLResponse,
               (200...299).contains(http.statusCode) else {

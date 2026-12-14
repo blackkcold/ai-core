@@ -14,7 +14,7 @@ from .llm import ChatGateway
 from .models import ModelCatalog
 from .openapi import spec as openapi_spec
 from .metadata import ReferenceCatalog
-from .registry import list_providers
+from .registry import get_provider, list_providers
 from .search import SearchRouter, list_search_providers
 from .settings import Settings
 from . import __version__
@@ -153,18 +153,48 @@ class Service:
                         data = service.reference.list(provider, refresh=(params.get("refresh") == ["1"]))
                     elif path == "/v1/models":
                         provider = (params.get("provider") or [None])[0]
+                        region = (params.get("region") or [None])[0]
                         if provider:
                             data = service.models.list(provider,
-                                refresh=(params.get("refresh") == ["1"]), tenant=tenant)
+                                refresh=(params.get("refresh") == ["1"]), tenant=tenant,
+                                region=region)
                         else:
-                            data = {"providers": [{"id": p.id, "models_url": p.models_url,
-                                "discovery": "api" if p.models_url else "manual"} for p in list_providers()]}
+                            data = {"providers": [p.public() for p in list_providers()]}
                     elif path == "/v1/free/models":
-                        data = free_catalog(service.chat.transport)
+                        data = free_catalog(service.chat.transport, store=service.store,
+                                            tenant=tenant,
+                                            refresh=(params.get("refresh") == ["1"]))
                     elif path == "/v1/usage":
                         data = {"search": [x for x in service.store.usage(tenant)
                                            if not x["provider"].startswith("llm:")],
                                 "llm": service.store.llm_usage(tenant)}
+                    elif path.startswith("/v1/providers/") and path.endswith("/capabilities"):
+                        provider_id = path.removeprefix("/v1/providers/").removesuffix("/capabilities").strip("/")
+                        provider = get_provider(provider_id)
+                        model_id = (params.get("model") or [None])[0]
+                        model = service.models.model_capabilities(
+                            provider_id, model_id, tenant=tenant,
+                            region=(params.get("region") or [None])[0],
+                            discover=True) if model_id else None
+                        model_capabilities = (model or {}).get("capabilities") or {}
+                        reasoning = model_capabilities.get("reasoning_effort")
+                        if reasoning:
+                            reasoning = {"source": reasoning.get("source", "provider_model_catalog"),
+                                         **reasoning}
+                        elif provider.protocol == "copilot-cli":
+                            reasoning = {"verified": False, "supported_levels":
+                                         ["low", "medium", "high", "xhigh", "max"],
+                                         "parameter": "--effort",
+                                         "source": "official_cli_model_dependent",
+                                         "note": "Effort availability depends on the manually selected CLI model."}
+                        else:
+                            reasoning = {"verified": False, "supported_levels": [],
+                                         "parameter": "--effort" if provider.protocol == "copilot-cli" else None,
+                                         "source": "unknown_until_model_metadata_is_available"}
+                        data = {"provider": provider.public(),
+                                "model": model_id,
+                                "model_capabilities": model_capabilities,
+                                "reasoning_effort": reasoning}
                     elif path.startswith("/v1/providers/") and path.endswith("/setup"):
                         provider = path.removeprefix("/v1/providers/").removesuffix("/setup").strip("/")
                         data = generate_setup(
@@ -183,7 +213,7 @@ class Service:
             def do_POST(self):
                 try:
                     tenant = self._tenant()
-                    path, _ = self._params()
+                    path, params = self._params()
                     body = self._body()
                     if path == "/v1/tools/web_search":
                         result = service.search.search(body, tenant)
@@ -198,7 +228,8 @@ class Service:
                         result = service.chat.chat(body, tenant=tenant)
                     elif path.startswith("/v1/connections/") and path.endswith("/test"):
                         provider = path.removeprefix("/v1/connections/").removesuffix("/test").strip("/")
-                        discovery = service.models.list(provider, refresh=True, tenant=tenant)
+                        discovery = service.models.list(provider, refresh=True, tenant=tenant,
+                            region=(params.get("region") or [None])[0])
                         result = {"provider": provider, "discovery": discovery["source"],
                                   "models_discovered": len(discovery["models"])}
                     else:

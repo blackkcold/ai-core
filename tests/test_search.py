@@ -1,4 +1,5 @@
 import os
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -128,6 +129,118 @@ class SearchTests(unittest.TestCase):
         result = SearchRouter(self.cfg, self.store, fake).search({"query": "deep", "mode": "deep"})
         self.assertEqual(result["attempts"], 2)
         self.assertEqual(len(result["hits"]), 1)
+
+    def test_max_attempts_separates_cached_results(self):
+        fake = FakeTransport()
+        router = SearchRouter(self.cfg, self.store, fake)
+        one = router.search({"query": "attempts", "mode": "deep", "max_attempts": 1})
+        two = router.search({"query": "attempts", "mode": "deep", "max_attempts": 2})
+        one_again = router.search({"query": "attempts", "mode": "deep", "max_attempts": 1})
+        self.assertEqual(one["attempts"], 1)
+        self.assertEqual(two["attempts"], 2)
+        self.assertEqual(two["providers"], ["tavily", "firecrawl"])
+        self.assertTrue(one_again["cached"])
+        self.assertEqual(len(fake.calls), 3)
+
+    def test_identical_concurrent_searches_share_one_upstream_attempt(self):
+        class BlockingTransport:
+            def __init__(self):
+                self.calls = 0
+                self.lock = threading.Lock()
+                self.entered = threading.Event()
+                self.release = threading.Event()
+
+            def request_json(self, method, url, **kwargs):
+                with self.lock:
+                    self.calls += 1
+                self.entered.set()
+                if not self.release.wait(3):
+                    raise AssertionError("mock release timed out")
+                return {"results": [{"url": "https://example.com/shared", "title": "Shared"}]}
+
+        fake = BlockingTransport()
+        router = SearchRouter(self.cfg, self.store, fake)
+        barrier = threading.Barrier(7)
+
+        def search(_):
+            barrier.wait(timeout=3)
+            return router.search({"query": "same concurrent query"})
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futures = [pool.submit(search, index) for index in range(6)]
+            barrier.wait(timeout=3)
+            self.assertTrue(fake.entered.wait(2))
+            fake.release.set()
+            results = [future.result(timeout=4) for future in futures]
+        self.assertEqual(fake.calls, 1)
+        self.assertEqual(self.store.quota_snapshot("tavily")["used_today"], 1)
+        self.assertEqual(sum(result["attempts"] == 1 for result in results), 1)
+        self.assertEqual(sum(result["cached"] for result in results), 5)
+
+    def test_distinct_queries_run_in_parallel_with_bounded_provider_concurrency(self):
+        class ConcurrentTransport:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.active = 0
+                self.maximum = 0
+                self.four_active = threading.Event()
+                self.release = threading.Event()
+
+            def request_json(self, method, url, **kwargs):
+                with self.lock:
+                    self.active += 1
+                    self.maximum = max(self.maximum, self.active)
+                    if self.active == 4:
+                        self.four_active.set()
+                if not self.release.wait(3):
+                    raise AssertionError("mock release timed out")
+                query = kwargs["body"]["query"].replace(" ", "-")
+                with self.lock:
+                    self.active -= 1
+                return {"results": [{"url": "https://example.com/" + query}]}
+
+        fake = ConcurrentTransport()
+        cfg = replace(self.cfg, search_enabled=("tavily",),
+                      search_daily_limits={"tavily": 20})
+        router = SearchRouter(cfg, self.store, fake, max_concurrency=4)
+        barrier = threading.Barrier(9)
+
+        def search(index):
+            barrier.wait(timeout=3)
+            return router.search({"query": "query " + str(index)})
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            futures = [pool.submit(search, index) for index in range(8)]
+            barrier.wait(timeout=3)
+            self.assertTrue(fake.four_active.wait(2))
+            fake.release.set()
+            results = [future.result(timeout=4) for future in futures]
+        self.assertEqual(len(results), 8)
+        self.assertEqual(fake.maximum, 4)
+
+    def test_transient_provider_errors_enter_cooldown(self):
+        fake = FakeTransport({"tavily": UpstreamError(503)})
+        cfg = replace(self.cfg, search_enabled=("tavily",))
+        router = SearchRouter(cfg, self.store, fake)
+        result = router.search({"query": "temporarily down"})
+        self.assertEqual(result["failures"][0]["reason"], "http_503")
+        self.assertGreater(self.store.cooldown("tavily"), 0)
+        with self.assertRaises(ProviderUnavailable):
+            router.search({"query": "different while down"})
+        self.assertEqual(len(fake.calls), 1)
+
+        network_store = Store()
+        network_fake = FakeTransport({"tavily": ProviderUnavailable("mock connection failure")})
+        try:
+            network_router = SearchRouter(cfg, network_store, network_fake)
+            result = network_router.search({"query": "offline connection"})
+            self.assertEqual(result["failures"][0]["reason"], "provider_unavailable")
+            self.assertGreater(network_store.cooldown("tavily"), 0)
+            with self.assertRaises(ProviderUnavailable):
+                network_router.search({"query": "offline connection retry"})
+            self.assertEqual(len(network_fake.calls), 1)
+        finally:
+            network_store.close()
 
 
 if __name__ == "__main__":

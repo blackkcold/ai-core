@@ -11,8 +11,8 @@
 
 ## 核心能力
 
-- 22 个模型 Provider 配置、官方模型发现与免费模型发现
-- 统一对话、工具调用、流式输出及多协议适配
+- 24 个模型 Provider 配置、按需官方模型发现与免费模型发现
+- 统一对话、工具调用、流式输出、按模型映射思考强度及多协议适配
 - 19 个搜索来源：免密钥公共数据源、可选 API、自建搜索
 - REST、MCP、安全网页读取、身份认证、缓存与用量管理
 - Python、TypeScript、Swift、Kotlin 客户端
@@ -65,7 +65,7 @@ docker compose --profile local-llm up -d --build
 
 ## 文档
 
-[Provider 指南](docs/PROVIDERS.md) · [集成部署](docs/INTEGRATION.md) · [兼容性](docs/COMPATIBILITY.md) · [维护指南](docs/MAINTENANCE.md) · [安全说明](docs/SECURITY.md)
+[Provider 指南](docs/PROVIDERS.zh-CN.md) · [集成部署](docs/INTEGRATION.md) · [兼容性](docs/COMPATIBILITY.md) · [维护指南](docs/MAINTENANCE.md) · [安全说明](docs/SECURITY.md)
 
 ## 开源协议
 

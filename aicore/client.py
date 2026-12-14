@@ -43,9 +43,23 @@ class AICoreClient:
     def search_providers(self):
         return self._send("/v1/search/providers")
 
-    def models(self, provider: str, refresh: bool = False):
-        query = urllib.parse.urlencode({"provider": provider, "refresh": "1" if refresh else "0"})
+    def models(self, provider: str, refresh: bool = False, region: str | None = None):
+        values = {"provider": provider, "refresh": "1" if refresh else "0"}
+        if region:
+            values["region"] = region
+        query = urllib.parse.urlencode(values)
         return self._send("/v1/models?" + query)
+
+    def model_capabilities(self, provider: str, model: str | None = None,
+                           region: str | None = None):
+        values = {}
+        if model:
+            values["model"] = model
+        if region:
+            values["region"] = region
+        query = urllib.parse.urlencode(values)
+        return self._send("/v1/providers/" + urllib.parse.quote(provider, safe="") +
+                          "/capabilities" + ("?" + query if query else ""))
 
     def search(self, query: str, *, limit: int = 6, provider: str | None = None,
                mode="free-first", category: str = "general", language: str | None = None,
@@ -62,8 +76,8 @@ class AICoreClient:
     def fetch(self, url: str):
         return self._send("/v1/tools/web_fetch", {"url": url})
 
-    def free_models(self):
-        return self._send("/v1/free/models")
+    def free_models(self, refresh: bool = False):
+        return self._send("/v1/free/models" + ("?refresh=1" if refresh else ""))
 
     def chat(self, provider: str = "auto", model: str = "auto",
              messages: list[dict] | None = None, **kwargs):

@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 from aicore.mcp import MCPServer
 from aicore.service import Service
 from aicore.settings import Settings
@@ -26,6 +27,47 @@ class MCPTests(unittest.TestCase):
         names = [x["name"] for x in self.call("tools/list")["result"]["tools"]]
         self.assertEqual(len(names), len(set(names)))
         self.assertTrue({"web_search", "web_fetch", "list_models", "chat", "generate_setup"} <= set(names))
+
+    def test_chat_and_search_schemas_match_gateway_options(self):
+        tools = self.call("tools/list")["result"]["tools"]
+        catalog = {tool["name"]: tool["inputSchema"] for tool in tools}
+        search_properties = catalog["web_search"]["properties"]
+        self.assertEqual(search_properties["max_attempts"], {
+            "type": "integer", "minimum": 1, "maximum": 6})
+        chat_properties = catalog["chat"]["properties"]
+        self.assertEqual(chat_properties["reasoning_effort"]["enum"], [
+            "auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"])
+        self.assertEqual(chat_properties["session_id"]["maxLength"], 180)
+        self.assertIn("pattern", chat_properties["session_id"])
+        self.assertEqual(chat_properties["region"]["type"], "string")
+
+    def test_chat_forwards_new_provider_options_without_network(self):
+        arguments = {"provider": "opencode-go", "model": "mock-model",
+                     "messages": [{"role": "user", "content": "hello"}],
+                     "reasoning_effort": "high", "session_id": "mcp:session-1",
+                     "region": "regional-route"}
+        with patch.object(self.mcp.service.chat, "chat", return_value={"ok": True}) as chat:
+            result = self.mcp.call_tool("chat", arguments)
+        self.assertEqual(result, {"ok": True})
+        chat.assert_called_once_with({**arguments, "stream": False}, tenant="mcp")
+
+    def test_free_model_catalog_reuses_store_cache(self):
+        expected = {"local": [], "cloud": []}
+        with patch("aicore.mcp.free_catalog", return_value=expected) as free_catalog:
+            self.assertEqual(self.mcp.call_tool("free_models", {}), expected)
+        free_catalog.assert_called_once_with(
+            self.mcp.service.chat.transport, store=self.store, tenant="mcp")
+
+    def test_malformed_params_return_invalid_params_not_internal_error(self):
+        for malformed in ("not-an-object", [], 7):
+            response = self.mcp.handle({"jsonrpc": "2.0", "id": 14,
+                                        "method": "tools/call", "params": malformed})
+            self.assertEqual(response["error"]["code"], -32602)
+        response = self.mcp.handle({"jsonrpc": "2.0", "id": 15,
+                                    "method": "tools/list", "params": {"_meta": []}})
+        self.assertEqual(response["error"]["code"], -32602)
+        invalid_arguments = self.call("tools/call", {"name": "chat", "arguments": []})["result"]
+        self.assertTrue(invalid_arguments["isError"])
 
     def test_modern_discovery_and_tools(self):
         meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
