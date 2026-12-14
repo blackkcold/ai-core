@@ -4,7 +4,7 @@
   "release_date": "2026-11-12",
   "api_version": "v1",
   "providers": {
-    "model": 24,
+    "model": 25,
     "search": 19
   },
   "entrypoints": [
@@ -61,7 +61,8 @@
   "notes": [
     "Cloud vendor live authentication and paid billing are not tested without credentials",
     "Free hosted You.com MCP is evaluation-tier and provider quota can change",
-    "24 provider profiles are not all live verified or fully feature compatible",
+    "25 provider profiles are not all live verified or fully feature compatible",
+    "The agy provider uses isolated official Antigravity CLI sign-in and is separate from the Gemini API key route",
     "Model compatibility and reasoning controls vary by provider, model, account and CLI version",
     "Downstream business repositories are unchanged",
     "Search and model usage counters track local dispatch, not provider invoices"

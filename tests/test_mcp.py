@@ -51,6 +51,29 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(result, {"ok": True})
         chat.assert_called_once_with({**arguments, "stream": False}, tenant="mcp")
 
+    def test_agy_mcp_chat_accepts_explicit_false_stream_without_network(self):
+        class OfflineAgy:
+            def __init__(self):
+                self.calls = []
+
+            def chat(self, request):
+                self.calls.append(request)
+                return {"id": "chatcmpl-offline", "object": "chat.completion",
+                        "provider": "agy", "model": request["model"],
+                        "choices": [{"index": 0, "message": {"role": "assistant",
+                                      "content": "offline"}, "finish_reason": "stop"}],
+                        "usage": {"prompt_tokens": None, "completion_tokens": None,
+                                  "total_tokens": None, "known": False}}
+
+        self.mcp.service.chat.daily_limit = 1
+        adapter = OfflineAgy()
+        self.mcp.service.chat.agy_cli = adapter
+        result = self.mcp.call_tool("chat", {
+            "provider": "agy", "model": "gemini-4-hydrogen-medium",
+            "messages": [{"role": "user", "content": "hello"}]})
+        self.assertEqual(result["choices"][0]["message"]["content"], "offline")
+        self.assertEqual(adapter.calls[0]["stream"], False)
+
     def test_free_model_catalog_reuses_store_cache(self):
         expected = {"local": [], "cloud": []}
         with patch("aicore.mcp.free_catalog", return_value=expected) as free_catalog:

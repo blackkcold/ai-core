@@ -228,6 +228,20 @@
       "note": "Uses the installed official copilot CLI and its existing login in non-interactive mode. Select a model ID manually from the CLI's official model picker; this is separate from the retired GitHub Models service."
     },
     {
+      "id": "agy",
+      "name": "Google Antigravity CLI (Gemini)",
+      "base_url": null,
+      "models_url": null,
+      "protocol": "agy-cli",
+      "auth": "cli",
+      "key_env": "",
+      "docs": "https://antigravity.google/docs/cli/reference/",
+      "pricing": "https://antigravity.google/docs/plans/",
+      "regions": ["global"],
+      "supports_streaming": false,
+      "note": "Uses the official agy CLI sign-in and only account-visible Gemini model slugs. This subscription/account route is separate from the Gemini API and GEMINI_API_KEY."
+    },
+    {
       "id": "xai",
       "name": "xAI",
       "base_url": "https://api.x.ai/v1",

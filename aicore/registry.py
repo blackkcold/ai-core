@@ -70,9 +70,10 @@ class Provider:
             "regional_base_urls": dict(self.regional_base_urls), "note": self.note,
             "supports_chat": self.protocol != "catalog-only",
             "supports_streaming": supports_streaming,
-            "supports_discovery": self.models_url is not None,
+            "supports_discovery": self.models_url is not None or self.protocol == "agy-cli",
             "keyless_model_discovery": self.keyless_model_discovery,
-            "discovery": "api" if self.models_url else ("cli" if self.protocol == "copilot-cli" else "manual"),
+            "discovery": "api" if self.models_url else
+                         ("cli" if self.protocol in {"copilot-cli", "agy-cli"} else "manual"),
         }
 
 
@@ -91,7 +92,7 @@ def _validate_endpoint(url: str, *, local: bool) -> None:
 def _provider_group(provider_id: str) -> str:
     if provider_id in {"ollama-local", "lm-studio-local"}:
         return "local"
-    if provider_id == "github-copilot-cli":
+    if provider_id in {"github-copilot-cli", "agy"}:
         return "subscription"
     if provider_id in {"openrouter", "opencode-go", "opencode-zen"}:
         return "aggregator"
@@ -111,9 +112,12 @@ def _registry() -> dict[str, Provider]:
         local = entry["id"] in {"ollama-local", "lm-studio-local"}
         protocol = entry["protocol"]
         base_url = entry.get("base_url")
-        if protocol == "copilot-cli":
-            if base_url is not None or entry.get("models_url") is not None or entry.get("auth") != "cli":
-                raise RegistryError("invalid copilot CLI provider profile")
+        if protocol in {"copilot-cli", "agy-cli"}:
+            if (base_url is not None or entry.get("models_url") is not None or
+                    entry.get("auth") != "cli" or entry.get("key_env") != ""):
+                raise RegistryError("invalid CLI provider profile")
+            if protocol == "agy-cli" and entry.get("supports_streaming") is not False:
+                raise RegistryError("Antigravity CLI streaming must be disabled")
         elif not isinstance(base_url, str) or not base_url:
             raise RegistryError("provider base_url is required")
         urls = [*( [base_url] if base_url else []), *(entry.get("regional_base_urls") or {}).values()]

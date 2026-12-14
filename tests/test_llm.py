@@ -40,6 +40,22 @@ class MockTransport:
                           b'data: [DONE]\n\n')
 
 
+
+
+class FakeAgyCLI:
+    def __init__(self):
+        self.calls = []
+
+    def chat(self, request):
+        self.calls.append(request)
+        return {"id": "chatcmpl-test", "object": "chat.completion",
+                "provider": "agy", "model": request["model"],
+                "choices": [{"index": 0, "message": {"role": "assistant",
+                              "content": "Hi from agy"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": None, "completion_tokens": None,
+                          "total_tokens": None, "known": False}}
+
+
 class ChatTests(unittest.TestCase):
     def setUp(self):
         self.store = Store()
@@ -65,6 +81,61 @@ class ChatTests(unittest.TestCase):
         self.assertEqual(result["usage"]["total_tokens"], 7)
         self.assertTrue(self.transport.calls[0][1].endswith("/chat/completions"))
         self.assertEqual(self.store.llm_usage()[0]["calls"], 1)
+
+    def test_agy_cli_uses_shared_budget_and_normalized_chat_result(self):
+        adapter = FakeAgyCLI()
+        gateway = ChatGateway(self.store, self.transport, daily_limit=1, agy_cli=adapter)
+        raw = {"provider": "agy", "model": "gemini-4-hydrogen-medium",
+               "messages": [{"role": "user", "content": "Hello"}], "stream": False}
+        result = gateway.chat(raw)
+        self.assertEqual(result["choices"][0]["message"]["content"], "Hi from agy")
+        self.assertEqual(adapter.calls[0]["provider"], "agy")
+        self.assertEqual(self.store.llm_usage()[0]["calls"], 1)
+
+    def test_agy_cli_accepts_documented_unsuffixed_gemini_slug(self):
+        adapter = FakeAgyCLI()
+        gateway = ChatGateway(self.store, self.transport, daily_limit=1, agy_cli=adapter)
+        result = gateway.chat({
+            "provider": "agy", "model": "gemini-4-neon",
+            "messages": [{"role": "user", "content": "Hello"}]})
+        self.assertEqual(result["model"], "gemini-4-neon")
+        self.assertEqual(adapter.calls[0]["model"], "gemini-4-neon")
+
+    def test_agy_cli_requires_explicit_budget(self):
+        adapter = FakeAgyCLI()
+        gateway = ChatGateway(self.store, self.transport, agy_cli=adapter)
+        raw = {"provider": "agy", "model": "gemini-4-hydrogen-medium",
+               "messages": [{"role": "user", "content": "Hello"}]}
+        with self.assertRaises(BudgetExceeded):
+            gateway.chat(raw)
+        self.assertEqual(adapter.calls, [])
+
+    def test_agy_cli_rejects_unsupported_options_before_budget_reservation(self):
+        adapter = FakeAgyCLI()
+        gateway = ChatGateway(self.store, self.transport, daily_limit=1, agy_cli=adapter)
+        raw = {"provider": "agy", "model": "gemini-4-hydrogen-medium",
+               "messages": [{"role": "user", "content": "Hello"}], "temperature": 0.2}
+        with self.assertRaises(InvalidRequest):
+            gateway.chat(raw)
+        self.assertEqual(adapter.calls, [])
+        self.assertEqual(self.store.llm_usage(), [])
+
+    def test_agy_cli_requires_catalog_verified_effort_before_budget_reservation(self):
+        adapter = FakeAgyCLI()
+        gateway = ChatGateway(self.store, self.transport, daily_limit=1, agy_cli=adapter)
+        gateway.models.cached_model = lambda *args, **kwargs: {
+            "capabilities": {"reasoning_effort": {"supported_levels": ["low", "high"],
+                "parameter": "--effort", "verified": True}}}
+        raw = {"provider": "agy", "model": "gemini-4-neon-high",
+               "messages": [{"role": "user", "content": "Hello"}],
+               "reasoning_effort": "high"}
+        gateway.chat(raw)
+        self.assertEqual(adapter.calls[0]["reasoning_effort"], "high")
+
+        unsupported = {**raw, "reasoning_effort": "xhigh"}
+        with self.assertRaises(InvalidRequest):
+            gateway.chat(unsupported)
+        self.assertEqual(len(adapter.calls), 1)
 
     def test_anthropic(self):
         raw = {"provider": "anthropic", "model": "claude-test",

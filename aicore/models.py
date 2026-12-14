@@ -7,16 +7,82 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import threading
 from datetime import datetime, timezone
 
 from .errors import InvalidRequest, ProviderUnavailable, UpstreamError
 from .registry import get_provider
+from .agy import AgyCLIAdapter, MAX_MODEL_LENGTH, MODEL_PATTERN as AGY_MODEL_PATTERN
 from .store import Store
 from .transport import Transport
 
 _CATALOG_LOCKS = tuple(threading.Lock() for _ in range(64))
 _EFFORT_LEVELS = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+_AGY_EFFORT_ORDER = ("low", "medium", "high", "xhigh", "max")
+_AGY_UNSUFFIXED_EFFORTS = {
+    "gemini-4-neon": ("low", "medium", "high", "xhigh"),
+    "gemini-4-hydrogen": ("low", "medium", "high", "xhigh"),
+    "gemini-4-carbon": ("low", "medium", "high"),
+    "gemini-4-argon": ("low", "medium", "high"),
+    "gemini-3.8-flash": ("low", "medium", "high"),
+    "gemini-3.7-flash": ("low", "medium", "high"),
+    "gemini-3.6-flash": ("low", "medium", "high"),
+    "gemini-3.1-pro": ("high",),
+}
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+_AGY_MODEL_LINE = re.compile(
+    r"^\s*(gemini-[A-Za-z0-9][A-Za-z0-9._+-]{0,178})[ \t]{2,}(.+?)\s*$"
+)
+
+
+def _agy_models(stdout: str, pricing_url: str) -> list[dict]:
+    """Parse only documented Gemini slug/display-name rows from `agy models`.
+
+    The official CLI currently documents a plain-text list. Unknown output is
+    intentionally ignored so a CLI format change falls back to manual entry.
+    """
+    parsed = []
+    seen = set()
+    for line in _ANSI_ESCAPE.sub("", stdout).splitlines()[:5000]:
+        match = _AGY_MODEL_LINE.match(line)
+        if not match:
+            continue
+        ident, name = match.groups()
+        lowered_name = name.casefold()
+        if (len(ident) > MAX_MODEL_LENGTH or not AGY_MODEL_PATTERN.fullmatch(ident) or
+                ident in seen or "orchestrator" in ident.casefold() or
+                "orchestrator" in lowered_name):
+            continue
+        seen.add(ident)
+        parsed.append({"id": ident, "name": name.strip()})
+
+    family_levels: dict[str, set[str]] = {}
+    for row in parsed:
+        family, separator, suffix = row["id"].rpartition("-")
+        if separator and suffix in _AGY_EFFORT_ORDER:
+            family_levels.setdefault(family, set()).add(suffix)
+
+    result = []
+    for row in parsed:
+        ident = row["id"]
+        family, separator, suffix = ident.rpartition("-")
+        levels = family_levels.get(family, set()) if separator else set()
+        source = "official_cli_model_catalog"
+        if ident in _AGY_UNSUFFIXED_EFFORTS:
+            levels = set(_AGY_UNSUFFIXED_EFFORTS[ident])
+            source = "official_model_docs"
+        capabilities = {}
+        if levels and (suffix in _AGY_EFFORT_ORDER or ident in _AGY_UNSUFFIXED_EFFORTS):
+            capabilities["reasoning_effort"] = {
+                "supported_levels": [level for level in _AGY_EFFORT_ORDER if level in levels],
+                "parameter": "--effort", "verified": True, "source": source,
+            }
+        result.append({"id": row["id"], "name": row["name"],
+                       "capabilities": capabilities,
+                       "capabilities_verified": bool(capabilities),
+                       "pricing_url": pricing_url})
+    return result
 
 
 def _catalog_lock(key: str) -> threading.Lock:
@@ -173,6 +239,58 @@ class ModelCatalog:
     def __init__(self, store: Store, transport: Transport | None = None, *, timeout=20):
         self.store, self.transport, self.timeout = store, transport or Transport(), timeout
 
+    def _list_agy(self, provider, *, refresh: bool, tenant: str, region: str | None) -> dict:
+        """Discover models only when this catalog is explicitly requested."""
+        if region == "global":
+            region = None
+        elif region is not None and region not in provider.regions:
+            raise InvalidRequest("unsupported region: " + region)
+        fresh_key, stale_key = _cache_keys(provider.id, tenant, "", region)
+        error_key = fresh_key + ":backoff"
+        starting = self.store.cache_get(fresh_key)
+        if not refresh and starting:
+            return {**starting, "source": "cached_provider_cli"}
+
+        with _catalog_lock(fresh_key):
+            saved = self.store.cache_get(fresh_key)
+            if not refresh and saved:
+                return {**saved, "source": "cached_provider_cli"}
+            if refresh and saved and saved.get("fetched_at") != (starting or {}).get("fetched_at"):
+                return {**saved, "source": "cached_provider_cli"}
+            stale = self.store.cache_get(stale_key)
+            if self.store.cache_get(error_key):
+                if stale:
+                    return {**stale, "source": "stale_provider_cli",
+                            "message": "Model-list refresh is paused after a CLI failure."}
+                raise ProviderUnavailable("Antigravity CLI model discovery is temporarily paused")
+
+            cli = AgyCLIAdapter(timeout=min(self.timeout, 20))
+            try:
+                output = cli.list_models_output()
+            except (ProviderUnavailable, OSError, ValueError):
+                output = None
+            if output is not None:
+                models = _agy_models(output, provider.pricing)
+                if models:
+                    result = {"provider": provider.id, "models": models,
+                              "source": "provider_cli",
+                              "fetched_at": datetime.now(timezone.utc).isoformat(),
+                              "pricing_url": provider.pricing,
+                              "note": "Listed Gemini slugs are account-visible CLI choices, not a free-tier or billing guarantee."}
+                    self.store.cache_put(fresh_key, result, 3600)
+                    self.store.cache_put(stale_key, result, 86400)
+                    return result
+
+            if stale:
+                self.store.cache_put(error_key, {"failed_at": datetime.now(timezone.utc).isoformat()}, 5)
+                return {**stale, "source": "stale_provider_cli",
+                        "message": "CLI model discovery failed; showing the last cached catalog."}
+            result = {"provider": provider.id, "models": [], "source": "manual_required",
+                      "message": "Install and sign in to the official Antigravity CLI or enter an exact Gemini model slug. If the CLI output format is unrecognized, update it and retry.",
+                      "pricing_url": provider.pricing}
+            self.store.cache_put(fresh_key, result, 30)
+            return result
+
     def list(self, provider_id: str, *, refresh: bool = False, tenant: str = "local",
              region: str | None = None) -> dict:
         if provider_id == "auto":
@@ -184,6 +302,8 @@ class ModelCatalog:
                                for s in statuses for row in s["models"]],
                     "note": "Only installed local models are listed; hosted free tiers need keys."}
         provider = get_provider(provider_id)
+        if provider.protocol == "agy-cli":
+            return self._list_agy(provider, refresh=refresh, tenant=tenant, region=region)
         key = os.getenv(provider.key_env, "").strip() if provider.key_env else ""
         models_url = provider.model_endpoint(region)
         if not models_url:
@@ -242,6 +362,8 @@ class ModelCatalog:
     def cached_model(self, provider_id: str, model_id: str, *, tenant: str = "local",
                      region: str | None = None) -> dict | None:
         provider = get_provider(provider_id)
+        if provider.protocol == "agy-cli" and region == "global":
+            region = None
         key = os.getenv(provider.key_env, "").strip() if provider.key_env else ""
         fresh_key, stale_key = _cache_keys(provider.id, tenant, key, region)
         cached = self.store.cache_get(fresh_key) or self.store.cache_get(stale_key)

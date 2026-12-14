@@ -18,6 +18,7 @@ from .registry import get_provider
 from .store import Store
 from .transport import Transport
 from .copilot import CopilotCLIAdapter
+from .agy import AgyCLIAdapter, validate_agy_request
 from .free import LOCAL_PROVIDERS, choose_free_model, local_is_unmetered, free_cloud_route
 
 MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9_./:+-]{1,180}$")
@@ -415,12 +416,14 @@ def _stream_objects(proto: str, response):
 class ChatGateway:
     def __init__(self, store: Store, transport: Transport | None = None, *,
                  timeout=60, daily_limit=0, free_cloud_daily_limit=20,
-                 copilot_cli: CopilotCLIAdapter | None = None):
+                 copilot_cli: CopilotCLIAdapter | None = None,
+                 agy_cli: AgyCLIAdapter | None = None):
         self.store, self.transport, self.timeout = store, transport or Transport(), timeout
         self.daily_limit = daily_limit  # zero disables ordinary billable cloud requests
         self.free_cloud_daily_limit = free_cloud_daily_limit
         self.models = ModelCatalog(store, self.transport, timeout=min(timeout, 20))
         self.copilot_cli = copilot_cli or CopilotCLIAdapter(timeout=timeout)
+        self.agy_cli = agy_cli or AgyCLIAdapter(timeout=timeout)
 
     def _prepare(self, data: dict, *, tenant: str = "local") -> dict:
         if not isinstance(data, dict):
@@ -439,6 +442,19 @@ class ChatGateway:
                 self.transport, preferred_provider=provider,
                 timeout=min(self.timeout, 4), store=self.store, tenant=tenant)
             raw = {**raw, "provider": chosen_provider, "model": chosen_model}
+        provider_profile = get_provider(raw["provider"])
+        if provider_profile.protocol == "agy-cli":
+            validate_agy_request(raw)
+            model_id = raw["model"]
+            if raw.get("region") not in (None, "global"):
+                raise InvalidRequest("Antigravity CLI supports only the global region")
+            effort = raw.get("reasoning_effort", "auto")
+            if effort != "auto":
+                model_meta = self.models.cached_model("agy", model_id, tenant=tenant)
+                detail = ((model_meta or {}).get("capabilities") or {}).get("reasoning_effort") or {}
+                levels = detail.get("supported_levels", [])
+                if detail.get("verified") is not True or effort not in levels:
+                    raise InvalidRequest("this agy model has no cached, verified support for the requested reasoning effort; list agy models first")
         if raw["provider"] in LOCAL_PROVIDERS:
             catalog = self.models.list(raw["provider"], tenant=tenant)
             found = next((item for item in catalog["models"] if item["id"] == raw["model"]), None)
@@ -469,12 +485,13 @@ class ChatGateway:
         provider = raw["provider"]
         model = raw["model"]
         provider_profile = get_provider(provider)
-        if provider_profile.protocol == "copilot-cli":
+        if provider_profile.protocol in {"copilot-cli", "agy-cli"}:
             ticket = self._reserve(tenant, provider, model)
             usage = None
             status = "failed"
             try:
-                result = self.copilot_cli.chat(raw)
+                cli = self.agy_cli if provider_profile.protocol == "agy-cli" else self.copilot_cli
+                result = cli.chat(raw)
                 usage = result["usage"]
                 status = "success"
                 return result
@@ -511,8 +528,10 @@ class ChatGateway:
     def stream(self, data: dict, *, tenant: str = "local"):
         raw = self._prepare({**data, "stream": True}, tenant=tenant)
         provider = raw["provider"]
-        if get_provider(provider).protocol == "copilot-cli":
-            raise InvalidRequest("GitHub Copilot CLI does not provide gateway streaming")
+        protocol = get_provider(provider).protocol
+        if protocol in {"copilot-cli", "agy-cli"}:
+            name = "Antigravity CLI" if protocol == "agy-cli" else "GitHub Copilot CLI"
+            raise InvalidRequest(name + " does not provide gateway streaming")
         model = raw["model"]
         model_meta = self.models.cached_model(provider, model, tenant=tenant, region=raw.get("region"))
         if (get_provider(provider).protocol == "ollama" and

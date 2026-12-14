@@ -187,9 +187,14 @@ class Service:
                                          "parameter": "--effort",
                                          "source": "official_cli_model_dependent",
                                          "note": "Effort availability depends on the manually selected CLI model."}
+                        elif provider.protocol == "agy-cli":
+                            reasoning = {"verified": False, "supported_levels": [],
+                                         "parameter": "--effort",
+                                         "source": "official_cli_model_catalog_required",
+                                         "note": "List Gemini models first; explicit effort is accepted only when this exact model's catalog confirms it."}
                         else:
                             reasoning = {"verified": False, "supported_levels": [],
-                                         "parameter": "--effort" if provider.protocol == "copilot-cli" else None,
+                                         "parameter": None,
                                          "source": "unknown_until_model_metadata_is_available"}
                         data = {"provider": provider.public(),
                                 "model": model_id,

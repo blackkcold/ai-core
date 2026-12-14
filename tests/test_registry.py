@@ -6,6 +6,7 @@ from unittest.mock import patch
 from aicore.generator import generate_setup
 from aicore.registry import RegistryError, get_provider, list_providers
 from aicore.settings import Settings
+from aicore.cli import parser
 
 
 class RegistryTests(unittest.TestCase):
@@ -15,7 +16,7 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(len({x.id for x in items}), len(items))
         for item in items:
             self.assertTrue((item.base_url or "").startswith("https://") or
-                            item.id in {"ollama-local", "lm-studio-local", "github-copilot-cli"})
+                            item.id in {"ollama-local", "lm-studio-local", "github-copilot-cli", "agy"})
 
     def test_unknown_provider(self):
         with self.assertRaises(RegistryError):
@@ -31,6 +32,13 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(get_provider("tencent-tokenhub").public()["group"], "regional")
         self.assertEqual(get_provider("opencode-go").public()["group"], "aggregator")
         self.assertEqual(get_provider("github-copilot-cli").public()["group"], "subscription")
+        agy = get_provider("agy").public()
+        self.assertEqual(agy["protocol"], "agy-cli")
+        self.assertEqual(agy["group"], "subscription")
+        self.assertEqual(agy["discovery"], "cli")
+        self.assertTrue(agy["supports_discovery"])
+        self.assertFalse(agy["supports_streaming"])
+        self.assertEqual(agy["key_env"], "")
 
     def test_python_sample_compiles(self):
         for name in ["deepseek", "anthropic", "ollama-local"]:
@@ -42,6 +50,29 @@ class RegistryTests(unittest.TestCase):
         for lang in ("typescript", "swift", "curl"):
             code = generate_setup("deepseek", language=lang, model="deepseek-chat")["code"]
             self.assertIn("deepseek-chat", code)
+
+    def test_agy_setup_uses_ai_core_gateway_without_api_key(self):
+        for language in ("python", "typescript", "swift", "kotlin", "curl"):
+            item = generate_setup("agy", language=language, model="gemini-4-hydrogen-medium")
+            self.assertEqual(item["provider"], "agy")
+            self.assertEqual(item["key_env"], "")
+            self.assertIn("agy", item["code"])
+            self.assertIn("gemini-4-hydrogen-medium", item["code"])
+            self.assertNotIn("GEMINI_API_KEY", item["code"])
+            self.assertNotIn("max_tokens", item["code"])
+            self.assertIn("AI_CORE_LLM_DAILY_LIMIT", item["note"])
+        with self.assertRaises(Exception):
+            generate_setup("agy", language="curl", mode="native",
+                           model="gemini-4-hydrogen-medium")
+
+    def test_chat_cli_prompt_stdin_and_reasoning_options(self):
+        args = parser().parse_args(["chat", "--provider", "agy", "--model",
+                                    "gemini-4-neon-high", "--reasoning-effort", "high",
+                                    "--prompt-stdin"])
+        self.assertEqual(args.reasoning_effort, "high")
+        self.assertTrue(args.prompt_stdin)
+        args = parser().parse_args(["chat", "--prompt", "hello"])
+        self.assertEqual(args.prompt, "hello")
 
     def test_native_sample(self):
         item = generate_setup("anthropic", language="curl", mode="native", model="claude-test")
