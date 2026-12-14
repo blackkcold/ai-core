@@ -11,12 +11,13 @@ A lightweight, MIT-licensed AI integration core for multiple applications.
 
 ## Features
 
-- 24 model-provider profiles, on-demand official model discovery and free-model discovery
+- 25 model-provider profiles, on-demand official model discovery and free-model discovery
 - Chat, tool calls, normalized streaming, model-aware reasoning controls and OpenAI/Anthropic/Gemini/Ollama adapters
 - 19 search sources: credential-free public sources, opt-in keyed APIs and self-hosted search
 - Authenticated REST gateway, MCP tools, safe HTTPS reader, caching and usage quotas
 - Python, TypeScript, Swift and Kotlin clients; Docker or local deployment
 - Local-first free inference with Ollama or LM Studio; optional keyed OpenRouter free route
+- Optional `agy` route through the official Antigravity CLI for Gemini models; separate from `GEMINI_API_KEY`
 
 ## Install
 
@@ -65,7 +66,7 @@ Configure search keys and paid budgets explicitly in the environment. Docker doe
 
 ## Documentation
 
-[Providers](docs/PROVIDERS.md) · [Integration](docs/INTEGRATION.md) · [Compatibility](docs/COMPATIBILITY.md) · [Maintenance](docs/MAINTENANCE.md) · [Security](docs/SECURITY.md)
+[Providers](docs/PROVIDERS.md) · [Antigravity Gemini](docs/AGY_GEMINI.md) · [Integration](docs/INTEGRATION.md) · [Compatibility](docs/COMPATIBILITY.md) · [Maintenance](docs/MAINTENANCE.md) · [Security](docs/SECURITY.md)
 
 ## License
 

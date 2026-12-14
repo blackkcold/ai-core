@@ -13,6 +13,8 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
         raise InvalidRequest("unsupported language or setup mode")
     if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_./:+-]{1,180}", model):
         raise InvalidRequest("invalid model ID")
+    if p.protocol == "agy-cli" and mode == "native":
+        raise InvalidRequest("Antigravity CLI is available through the AI Core gateway only")
     if p.protocol == "copilot-cli":
         command = ("printf '%s' 'Hello!' | copilot -s --model=" + shlex.quote(model) +
                    " --no-ask-user --no-auto-update --no-custom-instructions "
@@ -25,8 +27,10 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
                 "key_env": "", "docs": p.docs, "pricing": p.pricing,
                 "code": command,
                 "note": "Uses the official Copilot CLI login or COPILOT_GITHUB_TOKEN. The prompt is piped on stdin; tools, URLs, built-in MCPs and client telemetry are disabled. No model-list API or direct Copilot HTTP endpoint is used."}
-    body = {"provider": p.id, "model": model, "messages": [{"role": "user", "content": "Hello!"}],
-            "max_tokens": 1024}
+    body = {"provider": p.id, "model": model,
+            "messages": [{"role": "user", "content": "Hello!"}]}
+    if p.protocol != "agy-cli":
+        body["max_tokens"] = 1024
     if mode == "native":
         if language != "curl" or p.protocol == "catalog-only":
             raise InvalidRequest("native setup examples use curl; this protocol must be supported")
@@ -86,6 +90,7 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
             + ", messages = JSONArray().put(JSONObject().put(\"role\", \"user\").put(\"content\", \"Hello!\"))))\n"
         )
     else:
+        swift_max_tokens = "" if p.protocol == "agy-cli" else ', "max_tokens": 1024'
         code = (
             "import Foundation\n\n"
             "func sendAIRequest() async throws -> Data {\n"
@@ -96,14 +101,19 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
             "    request.setValue(\"application/json\", forHTTPHeaderField: \"Content-Type\")\n"
             "    request.setValue(\"Bearer \" + (env[\"AI_CORE_TOKEN\"] ?? \"\"), forHTTPHeaderField: \"Authorization\")\n"
             "    request.httpBody = try JSONSerialization.data(withJSONObject: [\n"
-            "        \"provider\": " + json.dumps(p.id) + ", \"model\": " + json.dumps(model) + ", \"max_tokens\": 1024,\n"
+            "        \"provider\": " + json.dumps(p.id) + ", \"model\": " + json.dumps(model) + swift_max_tokens + ",\n"
             "        \"messages\": [[\"role\": \"user\", \"content\": \"Hello!\"]]\n"
             "    ])\n"
             "    let (data, response) = try await URLSession.shared.data(for: request)\n"
             "    guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }\n"
             "    return data\n"
             "}\n")
+    note = "Model access and billing depend on the provider account; never embed API keys."
+    if p.protocol == "agy-cli":
+        note = ("Uses the AI Core gateway and official Antigravity CLI sign-in. "
+                "This subscription/account route is separate from the Gemini API and GEMINI_API_KEY. "
+                "Set AI_CORE_LLM_DAILY_LIMIT explicitly before billable requests.")
     return {"provider": p.id, "language": language, "mode": mode,
             "protocol": p.protocol, "base_url": p.base_url, "models_url": p.models_url,
             "key_env": p.key_env, "docs": p.docs, "pricing": p.pricing,
-            "code": code, "note": "Model access and billing depend on the provider account; never embed API keys."}
+            "code": code, "note": note}

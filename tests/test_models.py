@@ -1,7 +1,8 @@
 import os
 import unittest
 from unittest.mock import patch
-from aicore.models import ModelCatalog
+from aicore.models import ModelCatalog, _agy_models
+from aicore.errors import InvalidRequest
 from aicore.store import Store
 
 
@@ -44,6 +45,61 @@ class ModelsTests(unittest.TestCase):
             result = self.catalog.list("deepseek")
         self.assertEqual(result["source"], "credentials_required")
         self.assertFalse(result["models"])
+
+    def test_agy_text_catalog_filters_other_brands_and_maps_verified_effort(self):
+        output = (
+            "gemini-4-neon-high           Gemini 4 Neon (High)\n"
+            "gemini-4-neon-medium         Gemini 4 Neon (Medium)\n"
+            "gemini-4-neon-low            Gemini 4 Neon (Low)\n"
+            "gemini-4-neon-xhigh          Gemini 4 Neon (XHigh)\n"
+            "gemini-4-hydrogen            Gemini 4 Hydrogen\n"
+            "gemini-pro-orchestrator-neon  Orchestrator (Neon)\n"
+            "claude-sonnet-5-5            Claude Sonnet 5.5\n"
+        )
+        models = _agy_models(output, "https://example.invalid/pricing")
+        self.assertEqual([row["id"] for row in models], [
+            "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low",
+            "gemini-4-neon-xhigh", "gemini-4-hydrogen"])
+        levels = models[0]["capabilities"]["reasoning_effort"]
+        self.assertEqual(levels["supported_levels"], ["low", "medium", "high", "xhigh"])
+        self.assertEqual(levels["parameter"], "--effort")
+        self.assertTrue(levels["verified"])
+        self.assertEqual(models[-1]["capabilities"]["reasoning_effort"]["source"],
+                         "official_model_docs")
+
+    def test_agy_catalog_is_on_demand_cached_and_global_region_aliases_default(self):
+        output = "gemini-4-neon-high    Gemini 4 Neon (High)\n"
+        with patch("aicore.models.AgyCLIAdapter") as cli:
+            cli.return_value.list_models_output.return_value = output
+            first = self.catalog.list("agy", tenant="project-a")
+            cached = self.catalog.list("agy", tenant="project-a", region="global")
+            model = self.catalog.cached_model("agy", "gemini-4-neon-high",
+                                              tenant="project-a", region="global")
+        self.assertEqual(first["source"], "provider_cli")
+        self.assertEqual(cached["source"], "cached_provider_cli")
+        self.assertEqual(cli.call_count, 1)
+        self.assertEqual(model["capabilities"]["reasoning_effort"]["supported_levels"], ["high"])
+        with self.assertRaises(InvalidRequest):
+            self.catalog.list("agy", region="cn")
+
+    def test_agy_missing_or_unparseable_cli_uses_short_manual_cache(self):
+        with patch("aicore.models.AgyCLIAdapter") as cli:
+            cli.return_value.list_models_output.return_value = "catalog format changed\n"
+            first = self.catalog.list("agy")
+            again = self.catalog.list("agy")
+        self.assertEqual(first["source"], "manual_required")
+        self.assertEqual(again["source"], "cached_provider_cli")
+        self.assertEqual(first["models"], [])
+        cli.assert_called_once()
+
+    def test_agy_does_not_probe_on_catalog_object_creation(self):
+        store = Store()
+        try:
+            with patch("aicore.models.AgyCLIAdapter") as cli:
+                ModelCatalog(store)
+            cli.assert_not_called()
+        finally:
+            store.close()
 
     def test_manual_models_are_not_invented(self):
         self.assertEqual(self.catalog.list("glm")["source"], "manual_required")

@@ -42,7 +42,12 @@ def parser():
     chat = sub.add_parser("chat", help="Send one model request (requires explicit daily budget)")
     chat.add_argument("--provider", default="auto")
     chat.add_argument("--model", default="auto")
-    chat.add_argument("--prompt", required=True)
+    chat.add_argument("--reasoning-effort", default="auto",
+                      choices=["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"])
+    prompt_group = chat.add_mutually_exclusive_group(required=True)
+    prompt_group.add_argument("--prompt")
+    prompt_group.add_argument("--prompt-stdin", action="store_true",
+                              help="Read prompt text from stdin to keep it out of shell history")
     sub.add_parser("free-models", help="Show available local and key-required free-tier models")
     bootstrap = sub.add_parser("setup-free", help="Download a small free model using installed Ollama (explicit opt-in)")
     bootstrap.add_argument("--model", default="qwen3:0.6b")
@@ -89,8 +94,14 @@ def main(argv=None):
                 elif args.command == "fetch":
                     value = service.fetcher(args.url)
                 elif args.command == "chat":
+                    prompt = args.prompt
+                    if args.prompt_stdin:
+                        prompt = sys.stdin.read(262145)
+                        if len(prompt.encode("utf-8")) > 256_000:
+                            raise ValueError("prompt from stdin exceeds 256 kB")
                     value = service.chat.chat({"provider": args.provider, "model": args.model,
-                                               "messages": [{"role": "user", "content": args.prompt}]})
+                                               "messages": [{"role": "user", "content": prompt}],
+                                               "reasoning_effort": args.reasoning_effort})
                 elif args.command == "free-models":
                     from .free import free_catalog
                     value = free_catalog(service.chat.transport)
