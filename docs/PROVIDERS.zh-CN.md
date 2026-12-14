@@ -14,7 +14,7 @@ AI Core 注册了 24 个模型 Provider。注册仅表示有通用适配配置�
 | `tencent-tokenhub` | `https://tokenhub.tencentmaas.com/v1/models` 与 `/chat/completions`；国际区使用 `https://tokenhub-intl.tencentmaas.com/v1` | `TENCENT_TOKENHUB_API_KEY`；混元与合作模型使用 TokenHub，按账号区域选择 |
 | `github-copilot-cli` | 调用本机安装的官方 `copilot` CLI，没有 Copilot HTTP 或模型列表 API | 官方 CLI 登录/keychain，或显式设置 `COPILOT_GITHUB_TOKEN`；模型 ID 从官方 CLI 模型选择器手动填写 |
 
-GitHub Copilot 与已退役的 GitHub Models 是两项不同服务。AI Core 不模拟 Copilot 内部接口。CLI 使用独立临时 `COPILOT_HOME` 和空工作目录，将对话正文通过 stdin 输入；禁用读写、shell、URL、memory、内置 MCP、项目自定义指令和客户端遥测，不提供流式能力。AI Core 只将专用 `COPILOT_GITHUB_TOKEN` 传给子进程，不转发 `GH_TOKEN`、`GITHUB_TOKEN` 或其他模型密钥；未设置该变量时 CLI 可使用用户的官方 Copilot 登录/keychain。CLI 支持的 effort 仍取决于手动选定的模型。
+GitHub Copilot 与已退役的 GitHub Models 是两项不同服务。AI Core 不模拟 Copilot 内部接口。CLI 使用独立临时 `COPILOT_HOME` 和空工作目录，将对话正文通过 stdin 输入；available-tools 仅保留 `ask_user` 并同时禁用它，再显式拒绝 read/write/shell/URL/memory；另禁用内置 MCP、项目自定义指令和客户端遥测，不提供流式能力。AI Core 只将专用 `COPILOT_GITHUB_TOKEN` 传给子进程，不转发 `GH_TOKEN`、`GITHUB_TOKEN` 或其他模型密钥；未设置该变量时 CLI 可使用用户的官方 Copilot 登录/keychain。CLI 支持的 effort 仍取决于手动选定的模型。
 
 ## 模型发现与缓存
 

@@ -37,6 +37,9 @@ class CopilotCLITests(unittest.TestCase):
         self.assertIn("--deny-tool=url", args)
         self.assertIn("--disable-builtin-mcps", args)
         self.assertIn("--disable-client-telemetry", args)
+        self.assertIn("--available-tools=ask_user", args)
+        self.assertIn("--no-ask-user", args)
+        self.assertNotIn("--available-tools=", args)
         self.assertIn("--effort", args)
         self.assertEqual(response["choices"][0]["message"]["content"], "answer")
 

@@ -136,6 +136,23 @@ class ChatTests(unittest.TestCase):
         chunks = list(self.gateway.stream(raw))
         self.assertTrue(any(c.get("choices") and c["choices"][0]["delta"].get("content") == "B"
                             for c in chunks))
+        request = next(call for call in self.transport.calls if call[1].endswith("/api/chat"))
+        self.assertEqual(request[2]["body"]["model"], "llama3.2:latest")
+
+    def test_ollama_latest_alias_never_resolves_to_cloud_proxy(self):
+        original = self.transport.request_json
+
+        def remote_catalog(method, url, **kwargs):
+            if url.endswith("/api/tags"):
+                return {"models": [{"name": "hosted:latest", "remote_host": "ollama.com"}]}
+            return original(method, url, **kwargs)
+
+        self.transport.request_json = remote_catalog
+        raw = {"provider": "ollama-local", "model": "hosted",
+               "messages": [{"role": "user", "content": "Hello"}]}
+        with self.assertRaises(InvalidRequest):
+            self.gateway.chat(raw)
+        self.assertFalse(any(url.endswith("/api/chat") for _, url, _ in self.transport.calls))
 
     def test_validations(self):
         for change in ({"max_tokens": 100000}, {"model": "../evil?key=x"},

@@ -79,6 +79,7 @@ class CopilotCLIAdapter:
         args = [executable, "-s", "--model=" + model,
                 "--no-ask-user", "--no-auto-update", "--no-custom-instructions",
                 "--disable-builtin-mcps", "--disable-client-telemetry",
+                "--available-tools=ask_user",
                 "--deny-tool=read", "--deny-tool=write",
                 "--deny-tool=shell", "--deny-tool=url", "--deny-tool=memory"]
         if effort != "auto":

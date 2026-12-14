@@ -442,6 +442,16 @@ class ChatGateway:
         if raw["provider"] in LOCAL_PROVIDERS:
             catalog = self.models.list(raw["provider"], tenant=tenant)
             found = next((item for item in catalog["models"] if item["id"] == raw["model"]), None)
+            if (found is None and raw["provider"] == "ollama-local"
+                    and ":" not in raw["model"]):
+                latest_id = raw["model"] + ":latest"
+                candidate = next((item for item in catalog["models"]
+                                  if item["id"] == latest_id), None)
+                # Preserve Ollama's documented omitted-tag convention only when
+                # the exact latest tag is a local model. Never infer a cloud proxy.
+                if candidate and not (candidate.get("capabilities") or {}).get("metered_proxy"):
+                    found = candidate
+                    raw = {**raw, "model": latest_id}
             if not found:
                 raise InvalidRequest("select an exact model listed by the local provider")
             raw["_metered_proxy"] = bool((found.get("capabilities") or {}).get("metered_proxy"))

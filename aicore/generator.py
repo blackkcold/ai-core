@@ -17,6 +17,7 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
         command = ("printf '%s' 'Hello!' | copilot -s --model=" + shlex.quote(model) +
                    " --no-ask-user --no-auto-update --no-custom-instructions "
                    "--disable-builtin-mcps --disable-client-telemetry "
+                   "--available-tools=ask_user "
                    "--deny-tool=read --deny-tool=write --deny-tool=shell "
                    "--deny-tool=url --deny-tool=memory")
         return {"provider": p.id, "language": "shell", "mode": mode,
