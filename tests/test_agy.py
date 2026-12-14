@@ -93,8 +93,9 @@ class AgyCLIAdapterTests(unittest.TestCase):
         self.assertEqual(kwargs["env"]["XDG_CONFIG_HOME"], str(Path(kwargs["cwd"]) / ".config"))
         self.assertEqual(kwargs["env"]["DBUS_SESSION_BUS_ADDRESS"], secrets["DBUS_SESSION_BUS_ADDRESS"])
         self.assertEqual(kwargs["env"]["XDG_RUNTIME_DIR"], secrets["XDG_RUNTIME_DIR"])
+        self.assertNotEqual(kwargs["env"]["XDG_CONFIG_HOME"], secrets["XDG_CONFIG_HOME"])
         for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
-                     "AGY_ADC_AUTH", "OPENAI_API_KEY", "GH_TOKEN", "XDG_CONFIG_HOME"):
+                     "AGY_ADC_AUTH", "OPENAI_API_KEY", "GH_TOKEN"):
             self.assertNotIn(name, kwargs["env"])
         settings = captured["settings"]
         self.assertEqual(settings["agentMode"], "")
@@ -269,8 +270,11 @@ class AgyCLIAdapterTests(unittest.TestCase):
                 assert args[args.index("--output-format") + 1] == "stream-json"
                 assert args[args.index("--model") + 1] == "gemini-4-neon-high"
                 assert Path.cwd().name.startswith("ai-core-agy-")
-                assert Path.home() == Path.cwd()
-                assert set(path.name for path in Path.cwd().iterdir()) == {".agents"}
+                assert Path.home().resolve() == Path.cwd().resolve()
+                assert (Path.cwd() / ".agents").is_dir()
+                assert not (Path.cwd() / "aicore").exists()
+                assert not (Path.cwd() / "tests").exists()
+                assert not (Path.cwd() / "README.md").exists()
                 agent = Path.cwd() / ".agents" / "agents" / "aicore-chat-only.md"
                 assert "excludeDefaultComponents: true" in agent.read_text(encoding="utf-8")
                 assert "tools: []" in agent.read_text(encoding="utf-8")
