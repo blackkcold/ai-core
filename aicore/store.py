@@ -19,9 +19,9 @@ from .errors import BudgetExceeded
 class Store:
     def __init__(self, path: str = ":memory:", *, clock=None):
         self.clock = clock or time.time
-        self.path = str(path)
-        if path != ":memory:":
-            Path(path).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+        self.path = ":memory:" if str(path) == ":memory:" else str(Path(path).expanduser().resolve())
+        if self.path != ":memory:":
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.path, timeout=10, isolation_level=None, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.RLock()
@@ -111,19 +111,28 @@ class Store:
             return [dict(r) for r in self.db.execute(sql, args).fetchall()]
 
     def cache_get(self, key: str):
+        now = int(self.clock())
         with self.lock:
-            row = self.db.execute("SELECT value FROM cache WHERE key=? AND expires>?",
-                                  (key, int(self.clock()))).fetchone()
-        return json.loads(row["value"]) if row else None
+            row = self.db.execute("SELECT value,expires FROM cache WHERE key=?", (key,)).fetchone()
+            if row is None:
+                return None
+            if row["expires"] <= now:
+                self.db.execute("DELETE FROM cache WHERE key=? AND expires<=?", (key, now))
+                return None
+            return json.loads(row["value"])
 
     def cache_put(self, key: str, value: dict, ttl_seconds: int):
         if ttl_seconds <= 0:
             return
+        now = int(self.clock())
         with self.lock:
+            self.db.execute(
+                "DELETE FROM cache WHERE key IN (SELECT key FROM cache WHERE expires<=? "
+                "ORDER BY expires LIMIT 128)", (now,))
             self.db.execute("INSERT INTO cache(key,value,expires) VALUES(?,?,?) ON CONFLICT(key) "
                             "DO UPDATE SET value=excluded.value,expires=excluded.expires",
                             (key, json.dumps(value, ensure_ascii=False),
-                             int(self.clock()) + ttl_seconds))
+                             now + ttl_seconds))
 
     def quota_snapshot(self, provider: str) -> dict:
         now = int(self.clock())
