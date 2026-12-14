@@ -13,6 +13,17 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
         raise InvalidRequest("unsupported language or setup mode")
     if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9_./:+-]{1,180}", model):
         raise InvalidRequest("invalid model ID")
+    if p.protocol == "copilot-cli":
+        command = ("printf '%s' 'Hello!' | copilot -s --model=" + shlex.quote(model) +
+                   " --no-ask-user --no-auto-update --no-custom-instructions "
+                   "--disable-builtin-mcps --disable-client-telemetry "
+                   "--deny-tool=read --deny-tool=write --deny-tool=shell "
+                   "--deny-tool=url --deny-tool=memory")
+        return {"provider": p.id, "language": "shell", "mode": mode,
+                "protocol": p.protocol, "base_url": None, "models_url": None,
+                "key_env": "", "docs": p.docs, "pricing": p.pricing,
+                "code": command,
+                "note": "Uses the official Copilot CLI login or COPILOT_GITHUB_TOKEN. The prompt is piped on stdin; tools, URLs, built-in MCPs and client telemetry are disabled. No model-list API or direct Copilot HTTP endpoint is used."}
     body = {"provider": p.id, "model": model, "messages": [{"role": "user", "content": "Hello!"}],
             "max_tokens": 1024}
     if mode == "native":

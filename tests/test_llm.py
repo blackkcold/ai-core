@@ -14,6 +14,10 @@ class MockTransport:
         self.calls = []
     def request_json(self, method, url, **kwargs):
         self.calls.append((method, url, kwargs))
+        if url.endswith("/api/tags"):
+            return {"models": [{"name": "llama3.2:latest"}, {"name": "gpt-oss:latest"}]}
+        if url.endswith("/api/show"):
+            return {"thinking": {"values": ["low", "medium", "high"], "default": "medium"}}
         if "/messages" in url:
             return {"content": [{"type": "text", "text": "Hi Claude"}],
                     "usage": {"input_tokens": 4, "output_tokens": 6},
@@ -84,6 +88,34 @@ class ChatTests(unittest.TestCase):
                "messages": [{"role": "user", "content": "Hello"}]}
         result = self.gateway.chat(raw)
         self.assertEqual(result["choices"][0]["message"]["content"], "Hi Ollama")
+        self.assertFalse(any(url.endswith("/api/show") for _, url, _ in self.transport.calls))
+
+    def test_ollama_reasoning_uses_model_native_think_levels(self):
+        raw = {"provider": "ollama-local", "model": "llama3.2:latest",
+               "messages": [{"role": "user", "content": "Hello"}],
+               "reasoning_effort": "high"}
+        self.gateway.chat(raw)
+        request = next(call for call in self.transport.calls if call[1].endswith("/api/chat"))
+        self.assertEqual(request[2]["body"]["think"], "high")
+        self.assertFalse("reasoning_effort" in request[2]["body"])
+        self.assertEqual(sum(url.endswith("/api/show") for _, url, _ in self.transport.calls), 1)
+
+    def test_gpt_oss_reasoning_effort_uses_ollama_think(self):
+        raw = {"provider": "ollama-local", "model": "gpt-oss:latest",
+               "messages": [{"role": "user", "content": "Hello"}],
+               "reasoning_effort": "medium"}
+        self.gateway.chat(raw)
+        request = next(call for call in self.transport.calls if call[1].endswith("/api/chat"))
+        self.assertEqual(request[2]["body"]["think"], "medium")
+
+    def test_deepseek_reasoning_mapping_without_cached_catalog(self):
+        raw = {"provider": "deepseek", "model": "deepseek-flash",
+               "messages": [{"role": "user", "content": "Hello"}],
+               "reasoning_effort": "medium"}
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": "fake"}):
+            _, _, _, body, _ = _build_request(raw, False)
+        self.assertEqual(body["reasoning_effort"], "high")
+        self.assertEqual(body["thinking"], {"type": "enabled"})
 
     def test_missing_key_is_rejected_before_request(self):
         with patch.dict(os.environ, {"DEEPSEEK_API_KEY": ""}):

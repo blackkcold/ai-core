@@ -4,7 +4,7 @@
   "release_date": "2026-11-12",
   "api_version": "v1",
   "providers": {
-    "model": 22,
+    "model": 24,
     "search": 19
   },
   "entrypoints": [
@@ -12,6 +12,7 @@
     "ai-core-mcp",
     "aicore.client.AICoreClient",
     "/v1/providers",
+    "/v1/providers/{provider}/capabilities",
     "/v1/models",
     "/v1/models/reference",
     "/v1/tools/web_search",
@@ -60,8 +61,8 @@
   "notes": [
     "Cloud vendor live authentication and paid billing are not tested without credentials",
     "Free hosted You.com MCP is evaluation-tier and provider quota can change",
-    "22 provider profiles are not all live verified or fully feature compatible",
-    "Model compatibility varies by protocol and account; OpenCode Zen remains catalog-only",
+    "24 provider profiles are not all live verified or fully feature compatible",
+    "Model compatibility and reasoning controls vary by provider, model, account and CLI version",
     "Downstream business repositories are unchanged",
     "Search and model usage counters track local dispatch, not provider invoices"
   ]

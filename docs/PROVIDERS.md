@@ -2,18 +2,30 @@
 
 This lists registered adapters, not guaranteed live access, account entitlement or billing. Verify each official endpoint, price and access policy before using it in production. The authoritative registration files are aicore/providers.json, aicore/search.py, aicore/search_free.py and aicore/search_extra.py.
 
-## Model providers (22 registry profiles)
+## Model providers (24 registry profiles)
 
 | Group | Provider IDs | Adapter | Notes |
 |---|---|---|---|
 | Major native | openai, anthropic, gemini | OpenAI Chat / native Messages / native generateContent | Capabilities vary by model |
-| Aggregators | openrouter, opencode-go, opencode-zen | OpenAI Chat / catalog-only | Zen is catalog-only; free OpenRouter still needs a key |
-| China / Asia | deepseek, kimi, glm, minimax, volcengine-ark, alibaba, siliconflow | OpenAI Chat | Regional endpoints and manual model IDs may be required |
+| Aggregators and CLI | openrouter, opencode-go, opencode-zen, github-copilot-cli | OpenAI Chat / official Copilot CLI | Zen uses its official OpenAI-compatible inference route; Go needs a stable session ID; Copilot uses the installed CLI and manual model ID |
+| China / Asia | deepseek, kimi, glm, minimax, volcengine-ark, tencent-tokenhub, alibaba, siliconflow | OpenAI Chat | Regional endpoints and manual model IDs may be required |
 | Other hosted | xai, mistral, groq, together, fireworks, cerebras | OpenAI Chat | OpenAI-compatible does not promise Responses API parity |
 | Local / cloud Ollama | ollama-local, ollama-cloud | Native Ollama | Local no-key; cloud needs key and can cost money |
 | Local OpenAI API | lm-studio-local | OpenAI Chat | Only works after a local engine is started and model loaded |
 
+Provider-specific endpoint and authentication details live in `aicore/providers.json`. OpenCode Zen lists models from `https://opencode.ai/inference/v1/models` and chats at `https://opencode.ai/inference/openai/v1/chat/completions`; Go uses the `/inference/go/v1/models` catalog, `/inference/go/openai/v1` chat base and `x-opencode-session`. Ollama Cloud uses the authenticated native `https://ollama.com/api/tags` and `/api/chat` routes. Ark uses `GET /api/v3/models`. Tencent Hunyuan and partner models use TokenHub (`https://tokenhub.tencentmaas.com/v1`; international accounts use `https://tokenhub-intl.tencentmaas.com/v1`) and `TENCENT_TOKENHUB_API_KEY`.
+
+GitHub Copilot is a separate `github-copilot-cli` provider. It does not call the retired GitHub Models service and does not impersonate an undocumented Copilot HTTP API. Install/sign in with the official `copilot` CLI, or explicitly set `COPILOT_GITHUB_TOKEN`; AI Core forwards only that dedicated token and never forwards `GH_TOKEN`, `GITHUB_TOKEN` or other provider keys. Select the exact model manually from the CLI's official model picker. The isolated invocation pipes prompt text through stdin, disables tools, URLs, built-in MCPs, custom instructions and client telemetry, and does not claim streaming support.
+
 Registered does not imply successful live vendor authentication. External API probes require account credentials and operator consent. Official provider model-list endpoints are preferred; Models.dev is an unverified optional community reference.
+
+### Model discovery and reasoning
+
+`GET /v1/models?provider=...` fetches only that provider's model catalog. Results are cached per provider, region, tenant and credential fingerprint; concurrent refreshes coalesce, failures use a short retry pause and the last remote catalog remains available as a stale fallback. Local empty catalogs are retried quickly and are not retained as stale data. `refresh=1` forces a single refresh. Model selection does not imply entitlement or a free tier.
+
+`GET /v1/providers/{id}/capabilities?model=...` returns cached model capabilities. For a selected Ollama Local model, this call may make one on-demand `/api/show` request to learn the exact native `think` values; ordinary `auto` chats do not fetch it repeatedly. `reasoning_effort=auto` leaves the provider default unchanged. Explicit values are sent only when the model catalog or a documented provider/model family confirms support. DeepSeek maps `minimal` to `low`, `medium` and `xhigh` to `high`, and passes `max`; `none` disables thinking. Ollama sends the model's exact supported name via `think`, or `false` for `none`; unsupported values fail closed. Copilot CLI's levels are model-dependent and are labeled as such rather than advertised as per-model discovery.
+
+Paid cloud inference remains disabled by the default daily limit (`AI_CORE_LLM_DAILY_LIMIT=0`). The opt-in hosted free model route has its own `AI_CORE_FREE_CLOUD_DAILY_LIMIT`; local inference is unmetered only when the model is not an Ollama cloud proxy. These dispatch counters are not vendor invoices.
 
 ### Free model selection
 
@@ -65,4 +77,4 @@ Search mode free-first stops when a provider returns results; deep may aggregate
 
 [You.com free MCP](https://you.com/docs/agents/mcp-server) · [Ollama API](https://docs.ollama.com/api/introduction) · [LM Studio](https://lmstudio.ai/docs/developer/openai-compat) · [MediaWiki](https://www.mediawiki.org/wiki/API:Search) · [OpenAlex](https://help.openalex.org/api/) · [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) · [Europe PMC](https://europepmc.org/RestfulWebService) · [Stack Exchange](https://api.stackexchange.com/docs) · [Open Library](https://openlibrary.org/dev/docs/api/search) · [SearXNG](https://docs.searxng.org/dev/search_api.html)
 
-See also [Compatibility](COMPATIBILITY.md), [Maintenance](MAINTENANCE.md) and [Security](SECURITY.md).
+See also [Chinese provider guide](PROVIDERS.zh-CN.md), [Compatibility](COMPATIBILITY.md), [Maintenance](MAINTENANCE.md) and [Security](SECURITY.md).

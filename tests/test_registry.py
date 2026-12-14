@@ -14,7 +14,8 @@ class RegistryTests(unittest.TestCase):
         self.assertGreaterEqual(len(items), 12)
         self.assertEqual(len({x.id for x in items}), len(items))
         for item in items:
-            self.assertTrue(item.base_url.startswith("https://") or item.id in {"ollama-local", "lm-studio-local"})
+            self.assertTrue((item.base_url or "").startswith("https://") or
+                            item.id in {"ollama-local", "lm-studio-local", "github-copilot-cli"})
 
     def test_unknown_provider(self):
         with self.assertRaises(RegistryError):
@@ -22,7 +23,14 @@ class RegistryTests(unittest.TestCase):
 
     def test_model_discovery_not_invented(self):
         self.assertIsNone(get_provider("glm").models_url)
-        self.assertEqual(get_provider("opencode-zen").protocol, "catalog-only")
+        self.assertEqual(get_provider("opencode-zen").protocol, "openai")
+        self.assertEqual(get_provider("opencode-zen").models_url,
+                         "https://opencode.ai/inference/v1/models")
+        self.assertEqual(get_provider("github-copilot-cli").protocol, "copilot-cli")
+        self.assertEqual(get_provider("ollama-local").public()["group"], "local")
+        self.assertEqual(get_provider("tencent-tokenhub").public()["group"], "regional")
+        self.assertEqual(get_provider("opencode-go").public()["group"], "aggregator")
+        self.assertEqual(get_provider("github-copilot-cli").public()["group"], "subscription")
 
     def test_python_sample_compiles(self):
         for name in ["deepseek", "anthropic", "ollama-local"]:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "verified_at": "2026-11-12",
+  "verified_at": "2026-12-14",
   "providers": [
     {
       "id": "openai",
@@ -120,7 +120,7 @@
       "id": "ollama-cloud",
       "name": "Ollama Cloud",
       "base_url": "https://ollama.com",
-      "models_url": null,
+      "models_url": "https://ollama.com/api/tags",
       "protocol": "ollama",
       "auth": "bearer",
       "key_env": "OLLAMA_API_KEY",
@@ -129,7 +129,7 @@
       "regions": [
         "global"
       ],
-      "note": "Model IDs should be selected from the user's enabled Ollama Cloud models."
+      "note": "Direct cloud API. GET /api/tags lists the Ollama Cloud model catalog; account access and plan still apply."
     },
     {
       "id": "minimax",
@@ -153,7 +153,7 @@
       "id": "volcengine-ark",
       "name": "Volcengine Ark",
       "base_url": "https://ark.cn-beijing.volces.com/api/v3",
-      "models_url": null,
+      "models_url": "https://ark.cn-beijing.volces.com/api/v3/models",
       "protocol": "openai",
       "auth": "bearer",
       "key_env": "ARK_API_KEY",
@@ -162,7 +162,24 @@
       "regions": [
         "cn"
       ],
-      "note": "Model endpoint identifiers are account-managed."
+      "note": "Models API lists account-visible model versions and capability metadata; inference still requires model access."
+    },
+    {
+      "id": "tencent-tokenhub",
+      "name": "Tencent TokenHub (Hunyuan and partner models)",
+      "base_url": "https://tokenhub.tencentmaas.com/v1",
+      "models_url": "https://tokenhub.tencentmaas.com/v1/models",
+      "protocol": "openai",
+      "auth": "bearer",
+      "key_env": "TENCENT_TOKENHUB_API_KEY",
+      "docs": "https://cloud.tencent.com/document/product/1823/130078",
+      "pricing": "https://cloud.tencent.com/document/product/1823/130079",
+      "regions": ["cn", "intl"],
+      "regional_base_urls": {
+        "intl": "https://tokenhub-intl.tencentmaas.com/v1"
+      },
+      "keyless_model_discovery": false,
+      "note": "TokenHub includes Tencent Hunyuan and partner models. Select the endpoint matching the account region; original Hunyuan API is migrating to TokenHub."
     },
     {
       "id": "opencode-go",
@@ -177,14 +194,15 @@
       "regions": [
         "global"
       ],
-      "note": "Coding agents may require additional session headers."
+      "keyless_model_discovery": true,
+      "note": "Requires a stable x-opencode-session header for Go requests. The inference model list is not a guarantee of account entitlement."
     },
     {
       "id": "opencode-zen",
       "name": "OpenCode Zen",
-      "base_url": "https://opencode.ai/zen/v1",
-      "models_url": "https://opencode.ai/zen/v1/models",
-      "protocol": "catalog-only",
+      "base_url": "https://opencode.ai/inference/openai/v1",
+      "models_url": "https://opencode.ai/inference/v1/models",
+      "protocol": "openai",
       "auth": "bearer",
       "key_env": "OPENCODE_API_KEY",
       "docs": "https://opencode.ai/docs/zen",
@@ -192,7 +210,22 @@
       "regions": [
         "global"
       ],
-      "note": "Different Zen models use different native protocols; model listing only until explicit adapter selection."
+      "keyless_model_discovery": true,
+      "note": "Uses the official OpenAI-compatible inference route. Public model listing is keyless; paid inference requires an OpenCode key."
+    },
+    {
+      "id": "github-copilot-cli",
+      "name": "GitHub Copilot CLI",
+      "base_url": null,
+      "models_url": null,
+      "protocol": "copilot-cli",
+      "auth": "cli",
+      "key_env": "",
+      "docs": "https://docs.github.com/en/copilot/how-tos/copilot-cli/automate-copilot-cli/run-cli-programmatically",
+      "pricing": "https://github.com/features/copilot/plans",
+      "regions": ["global"],
+      "supports_streaming": false,
+      "note": "Uses the installed official copilot CLI and its existing login in non-interactive mode. Select a model ID manually from the CLI's official model picker; this is separate from the retired GitHub Models service."
     },
     {
       "id": "xai",

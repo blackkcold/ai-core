@@ -11,6 +11,8 @@ export type ChatMessage = {
   content: string | null;
   tool_call_id?: string;
   tool_calls?: unknown[];
+  reasoning_content?: string | null;
+  encrypted_content?: string | null;
 };
 
 export type ChatRequest = {
@@ -21,6 +23,9 @@ export type ChatRequest = {
   temperature?: number;
   tools?: unknown[];
   stream?: boolean;
+  reasoning_effort?: "auto" | "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+  session_id?: string;
+  region?: string;
 };
 
 export type SearchOptions = {
@@ -71,8 +76,19 @@ export class AICoreClient {
     return this.request("/v1/search/providers");
   }
 
-  models(provider: string, refresh = false): Promise<any> {
-    return this.request("/v1/models?provider=" + encodeURIComponent(provider) + (refresh ? "&refresh=1" : ""));
+  models(provider: string, refresh = false, region?: string): Promise<any> {
+    return this.request("/v1/models?provider=" + encodeURIComponent(provider) +
+      (refresh ? "&refresh=1" : "") + (region ? "&region=" + encodeURIComponent(region) : ""));
+  }
+
+  modelCapabilities(provider: string, model?: string, region?: string): Promise<any> {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(provider)) throw new Error("invalid provider ID");
+    const query = new URLSearchParams();
+    if (model) query.set("model", model);
+    if (region) query.set("region", region);
+    const encoded = query.toString();
+    const suffix = encoded ? "?" + encoded : "";
+    return this.request("/v1/providers/" + encodeURIComponent(provider) + "/capabilities" + suffix);
   }
 
   search(query: string, options: SearchOptions = {}): Promise<any> {
@@ -87,8 +103,8 @@ export class AICoreClient {
     return this.request("/v1/chat/completions", {...body, stream: false});
   }
 
-  freeModels(): Promise<any> {
-    return this.request("/v1/free/models");
+  freeModels(refresh = false): Promise<any> {
+    return this.request("/v1/free/models" + (refresh ? "?refresh=1" : ""));
   }
 
   usage(): Promise<any> {

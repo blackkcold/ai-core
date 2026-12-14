@@ -46,9 +46,21 @@ class AICoreClient(
 
     fun providers(): JSONObject = call("/v1/providers")
     fun searchProviders(): JSONObject = call("/v1/search/providers")
-    fun freeModels(): JSONObject = call("/v1/free/models")
-    fun models(provider: String = "auto", refresh: Boolean = false): JSONObject =
-        call("/v1/models?provider=" + query(provider) + "&refresh=" + if (refresh) "1" else "0")
+    fun freeModels(refresh: Boolean = false): JSONObject =
+        call("/v1/free/models" + if (refresh) "?refresh=1" else "")
+    fun models(provider: String = "auto", refresh: Boolean = false,
+               region: String? = null): JSONObject =
+        call("/v1/models?provider=" + query(provider) + "&refresh=" + (if (refresh) "1" else "0") +
+            (region?.let { "&region=" + query(it) } ?: ""))
+    fun modelCapabilities(provider: String, model: String? = null,
+                          region: String? = null): JSONObject {
+        require(provider.matches(Regex("^[A-Za-z0-9_-]{1,80}$"))) { "invalid provider ID" }
+        val parts = mutableListOf<String>()
+        model?.let { parts.add("model=" + query(it)) }
+        region?.let { parts.add("region=" + query(it)) }
+        val suffix = if (parts.isEmpty()) "" else "?" + parts.joinToString("&")
+        return call("/v1/providers/" + query(provider) + "/capabilities" + suffix)
+    }
 
     fun search(query: String, limit: Int = 6, category: String = "general",
                language: String? = null, recency: String? = null): JSONObject {
@@ -61,16 +73,24 @@ class AICoreClient(
     fun fetchPage(url: String): JSONObject =
         call("/v1/tools/web_fetch", JSONObject().put("url", url))
 
-    fun chat(provider: String, model: String, messages: JSONArray): JSONObject =
-        call("/v1/chat/completions", JSONObject().put("provider", provider)
-            .put("model", model).put("messages", messages))
+    fun chat(provider: String, model: String, messages: JSONArray,
+             reasoningEffort: String? = null, sessionId: String? = null,
+             region: String? = null): JSONObject {
+        val body = JSONObject().put("provider", provider)
+            .put("model", model).put("messages", messages)
+        reasoningEffort?.let { body.put("reasoning_effort", it) }
+        sessionId?.let { body.put("session_id", it) }
+        region?.let { body.put("region", it) }
+        return call("/v1/chat/completions", body)
+    }
 
     fun chat(messages: JSONArray): JSONObject = chat("auto", "auto", messages)
     fun usage(): JSONObject = call("/v1/usage")
 
     /** Calls onEvent for each parsed SSE JSON object; run in a background thread. */
     fun streamChat(provider: String, model: String, messages: JSONArray,
-                   onEvent: (JSONObject) -> Unit) {
+                   onEvent: (JSONObject) -> Unit, reasoningEffort: String? = null,
+                   sessionId: String? = null, region: String? = null) {
         val conn = connection("/v1/chat/completions", streaming = true)
         try {
             conn.requestMethod = "POST"
@@ -78,6 +98,9 @@ class AICoreClient(
             conn.setRequestProperty("Content-Type", "application/json")
             val payload = JSONObject().put("provider", provider).put("model", model)
                 .put("messages", messages).put("stream", true)
+            reasoningEffort?.let { payload.put("reasoning_effort", it) }
+            sessionId?.let { payload.put("session_id", it) }
+            region?.let { payload.put("region", it) }
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             if (conn.responseCode !in 200..299) error("AI Core stream HTTP " + conn.responseCode)
             val parts = mutableListOf<String>()

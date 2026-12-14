@@ -61,7 +61,19 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(status, 401)
         status, data = self.call("GET", "/v1/providers")
         self.assertEqual(status, 200)
-        self.assertGreater(len(json.loads(data)["providers"]), 10)
+        providers = json.loads(data)["providers"]
+        self.assertGreater(len(providers), 10)
+        self.assertEqual(next(p for p in providers if p["id"] == "github-copilot-cli")["group"],
+                         "subscription")
+
+    def test_copilot_capabilities_are_explicitly_model_dependent(self):
+        status, data = self.call(
+            "GET", "/v1/providers/github-copilot-cli/capabilities?model=gpt-5.3-codex")
+        self.assertEqual(status, 200)
+        capabilities = json.loads(data)["reasoning_effort"]
+        self.assertFalse(capabilities["verified"])
+        self.assertEqual(capabilities["parameter"], "--effort")
+        self.assertEqual(capabilities["source"], "official_cli_model_dependent")
 
     def test_model_manual_state(self):
         status, data = self.call("GET", "/v1/models?provider=glm")
