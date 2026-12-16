@@ -2,9 +2,10 @@
 
 This test reads only files inside this repository under ``contracts/search``.
 It never reads another working tree, starts a service, calls the network or
-claims that the in-progress SwiftPM product has been released. The fixture
-consumer implements the contract semantics over the shared fictional cases;
-it is not the production runner and not a live integration test.
+claims that fixture replay proves live provider/model quality or host UI
+integration. The fixture consumer implements the contract semantics over the
+shared fictional cases; it is not the production runner and not a live
+integration test.
 """
 import hashlib
 import json

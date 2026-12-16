@@ -57,6 +57,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Typecheck native Swift client
         run: swiftc -typecheck clients/swift/AICoreClient.swift
+      - name: Test embeddable Swift search harness
+        run: swift test -j 2 --no-parallel
+      - name: Build embeddable Swift search library release
+        run: swift build -c release -j 2
 
   kotlin:
     name: Kotlin/JVM client compilation
