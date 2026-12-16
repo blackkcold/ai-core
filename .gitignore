@@ -9,6 +9,8 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+.build/
+.swiftpm/
 *.sqlite3
 *.db
 .DS_Store

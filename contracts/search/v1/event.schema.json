@@ -1,0 +1,521 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aicore.invalid/contracts/search/v1/event.schema.json",
+  "title": "AICoreSearch H1 event envelope fixture contract (C0; not a released wire API)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "runID",
+    "seq",
+    "revision",
+    "kind",
+    "payload"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1
+    },
+    "runID": {
+      "$ref": "#/$defs/runID"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 64
+    },
+    "revision": {
+      "type": "integer",
+      "enum": [
+        0,
+        1,
+        2
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "stage",
+        "candidatePatch",
+        "evidenceReplaced",
+        "complete",
+        "ended"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "stage"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/stagePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "candidatePatch"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/candidatePatchPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "evidenceReplaced"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/evidenceReplacedPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/completePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "ended"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/endedPayload"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "runID": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$"
+    },
+    "stagePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage"
+      ],
+      "properties": {
+        "stage": {
+          "type": "string",
+          "enum": [
+            "checking",
+            "reading",
+            "generating",
+            "supplementing",
+            "verifying"
+          ]
+        }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "snippet"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^C[1-9][0-9]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "snippet": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "url": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 2048,
+              "pattern": "^https://[^\\s/]+/[^\\s]*$"
+            }
+          ]
+        }
+      }
+    },
+    "candidatePatchPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidates"
+      ],
+      "properties": {
+        "candidates": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/candidate"
+          }
+        }
+      }
+    },
+    "sourceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "id",
+        "title"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "url": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 2048,
+              "pattern": "^https://[^\\s/]+/[^\\s]*$"
+            }
+          ]
+        }
+      }
+    },
+    "evidenceSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "sourceIndex",
+        "text"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "sourceIndex": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "contextBefore": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "contextAfter": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "evidenceView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "spans",
+        "sources"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "spans": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/evidenceSpan"
+          }
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/sourceReference"
+          }
+        }
+      }
+    },
+    "evidenceReplacedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "view"
+      ],
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/evidenceView"
+        }
+      }
+    },
+    "unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ref",
+        "text"
+      ],
+      "properties": {
+        "ref": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]{1,64}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        }
+      }
+    },
+    "completePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "units"
+      ],
+      "properties": {
+        "units": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "$ref": "#/$defs/unit"
+          }
+        },
+        "answer": {},
+        "displayText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 9000
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "searches",
+        "reads",
+        "successfulPages",
+        "models",
+        "tools",
+        "variants",
+        "candidates",
+        "dailyDispatches"
+      ],
+      "properties": {
+        "searches": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6
+        },
+        "reads": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "successfulPages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "models": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "tools": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "variants": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "candidates": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "dailyDispatches": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      }
+    },
+    "toolResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "code"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "output": {},
+        "text": {
+          "type": "string",
+          "maxLength": 3000
+        }
+      }
+    },
+    "endedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "usage"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "enum": [
+            "success",
+            "listOnly",
+            "noEvidence",
+            "interrupted",
+            "cancelled",
+            "timeout",
+            "protocol",
+            "format",
+            "unsupported",
+            "conflict",
+            "noInsight",
+            "noNewEvidence",
+            "notPermitted",
+            "noPermit",
+            "incomplete",
+            "evidenceBudgetExceeded",
+            "modelError",
+            "toolError"
+          ]
+        },
+        "usage": {
+          "$ref": "#/$defs/usage"
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "candidates": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/candidate"
+          }
+        },
+        "toolResults": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/$defs/toolResult"
+          }
+        }
+      }
+    }
+  }
+}

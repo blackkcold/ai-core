@@ -1,7 +1,7 @@
 {
   "name": "AI Core",
-  "version": "1.1.0",
-  "release_date": "2026-11-12",
+  "version": "1.2.0",
+  "release_date": "2026-12-16",
   "api_version": "v1",
   "providers": {
     "model": 25,
@@ -35,10 +35,12 @@
     "Python 3.13 tests",
     "TypeScript strict typecheck",
     "Swift native typecheck",
+    "SwiftPM AICoreSearch offline tests and release build",
     "Docker build and local health",
     "Kotlin/JVM client compile",
     "Docker Compose default and local-llm profile validation",
-    "Offline MCP free search contract fixtures"
+    "Offline MCP free search contract fixtures",
+    "Offline search harness C0 contract fixtures"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -65,6 +67,8 @@
     "The agy provider uses isolated official Antigravity CLI sign-in and is separate from the Gemini API key route",
     "Model compatibility and reasoning controls vary by provider, model, account and CLI version",
     "Downstream business repositories are unchanged",
-    "Search and model usage counters track local dispatch, not provider invoices"
+    "Search and model usage counters track local dispatch, not provider invoices",
+    "Optional AICoreSearch SwiftPM module is an embeddable source library with no standalone HTTP API; the legacy single-file Swift client remains separate",
+    "Search harness C0 fixtures verify deterministic contract and rejection behavior, not live model/search quality or UI integration"
   ]
 }
