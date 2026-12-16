@@ -41,7 +41,7 @@ The 19 registered entries include keyless general-web search and specialist corp
 |---|---|---|---|
 | Python | stdlib HTTP | Gateway response only | No external runtime dependency |
 | TypeScript | fetch | SSE | Node.js 18+ or modern browser |
-| Swift | URLSession | SSE via async bytes | macOS/iOS runtime constraints |
+| Swift | URLSession | SSE via async bytes | Legacy single-file client; local SwiftPM `AICoreSearch` (module `AICoreSearch`, not yet published/released) is an optional embeddable library for hosts |
 | Kotlin | HttpURLConnection | Callback SSE | Call on background thread |
 
 Android `127.0.0.1` means the *device*, not a host computer. Docker `127.0.0.1` means the container, not the host. Use a trusted reachable gateway with TLS, credential storage and network policy. Do not embed provider secrets in distributed clients.
@@ -52,3 +52,22 @@ Android `127.0.0.1` means the *device*, not a host computer. Docker `127.0.0.1` 
 - Budget safety: shared paid quota for streaming and non-streaming, separate hard limits for explicit free hosted routes.
 - Security: no arbitrary external provider URLs from untrusted requests; public fetch uses pinned DNS and TLS.
 - Traceability: search hits retain URL, source name, rank, publication timestamp when known, and caveats about unknown recency.
+
+## Search harness event contracts (C0 fixtures, not a released wire API)
+
+The C0 fixture contracts live in `contracts/search/v1` (H1, old final-answer bridge) and `contracts/search/v2` (H2, incremental publication). Each directory contains `request.schema.json`, `event.schema.json` and `cases.jsonl`. These are deterministic offline fixtures for the embeddable `AICoreSearch` SwiftPM product available from this repository: root `Package.swift` exposes library/target `AICoreSearch` at `clients/swift/SearchHarness` with tests at `clients/swift/SearchHarnessTests`. Hosts may integrate it by local package path; it is not a published/released version, requires no Python service, AppKit, or third-party packages, and keeps the legacy `clients/swift/AICoreClient.swift` separate. These fixtures are not evidence of live provider support. The library leaves retrieval, model credentials/transport, policy and final verification with host-injected ports; unknown capabilities fail closed, H1 remains final-answer only, and H2 exposes verified units only when explicitly enabled for an exact route.
+
+- **Envelope:** every event requires exactly `version` (integer major), `runID` (opaque string), `seq` (integer starting at 1, contiguous per run), `revision` (integer 0/1/2), `kind` and `payload`. `kind` and `payload` are paired one-to-one. Unknown major versions, unknown control `kind`s and malformed payloads fail closed.
+- **H1 (`v1`):** old bridge publishes only a final whole answer (`complete`) after one adopted evidence snapshot (`revision` 1); it has no `evidenceFrozen` or `verifiedUnit` events. `allowsOnlineTools` and `canSealUnits` are pinned off. Legacy `points`/`conflicts` payloads travel only inside `complete.answer`.
+- **H2 (`v2`):** `stage`, `candidatePatch`, `evidenceReplaced`, `evidenceFrozen`, `verifiedUnit`, `complete`, `ended`. Evidence replaces V1 with V2 only before freeze; existing sentence refs and sources are append-only and immutable; publication requires the single final frozen view and preserves any verified prefix; `ended` is emitted once. The checked-in seven-frame trajectory is the reference normal case.
+- **Switches and budgets:** capabilities follow the Swift `ModelCapabilities` switch names independently (`listOnly`, `answerOnly`, `jsonBatch`, `nativeBatch`, `canStreamText`, `canResumeTools`, `canStreamToolArgs`, `canSealUnits`); H1 additionally fixes `allowsOnlineTools=false` and `canSealUnits=false`. Request budget names and hard ceilings follow `SearchBudgets`; hosts may narrow but not enlarge them. Ended `usage` counters are checked against those budgets.
+- **Pinned fixtures:** both repositories pin the same SHA-256 values and read only their own copy; neither test nor CI discovers another working tree. No replay fixture is a substitute for real model/search integration.
+
+| File | SHA-256 |
+|---|---|
+| `contracts/search/v1/request.schema.json` | `8cb43bb18e2fda208a51ce38936d05e20406da1c0b5c51cadcbda517faa68637` |
+| `contracts/search/v1/event.schema.json` | `439ccc54be3dcb775b5c34193aa8bf26a769f21ee86213a77e8c84ce89bf289f` |
+| `contracts/search/v1/cases.jsonl` | `d081739d284ab8596b55349298325bb4bec905b6284f05fc7182a3ec57ad08f1` |
+| `contracts/search/v2/request.schema.json` | `060cfeadf8f2475de60c75c176395f282f63a0b38d9d38be7eb2f142a5e92e0a` |
+| `contracts/search/v2/event.schema.json` | `080dc6afe5a8faaf16f7ce4b3d31beee07343916156ae5bbd893657f53db269d` |
+| `contracts/search/v2/cases.jsonl` | `717bfc715c32ecaead620b01cbd06e3610e0534077fa84acd0fce7f1e32b7817` |

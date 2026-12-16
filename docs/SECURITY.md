@@ -16,3 +16,10 @@
 - Test fixtures do not use network credentials; CI must not make live paid API calls.
 
 Report vulnerabilities privately to the repository maintainer rather than publishing credentials or exploit details.
+
+## Search harness fixture boundaries (C0)
+
+- `contracts/search/v1` and `contracts/search/v2` contain only fictional local fixtures: the fictional host is `news.example`, run IDs are opaque fixture identifiers, and no API keys, credentials, account identifiers, user history, paths or real URLs are included. Request schemas forbid unknown fields; do not add credentials or account data to fixtures or events.
+- The outer event envelope intentionally carries no authorization epoch or account identity; those remain host-side and must not be forwarded to providers. Revocation is modeled in fixtures as a host-side `revokeAfterSeq` action that synchronously clears display and the retryable frozen view, including after a terminal `ended` event. Late or cross-run frames are rejected; frames after a terminal state are dropped.
+- Event replay is bounded: frames over 16384 canonical UTF-8 bytes are rejected, sequence numbers are contiguous from 1 and capped at 64 per run, unknown major versions and unknown control kinds fail closed, and publication before freeze, after freeze, with changed text/source identity, missing sources, duplicate completion or `success` without completion are rejected.
+- Budgets mirror the hard ceilings (`SearchBudgets`, at most 3 variants, 6 search dispatches, 24 candidates, 5 read dispatches, 3 successful pages, 2 concurrent reads, 2 model dispatches, 20 automatic daily dispatches, 3000 visible characters per page and 9000 distinct visible characters). Hosts may only shrink them; ended usage counters are checked against the requested ceilings. The contract fixtures do not perform network I/O, start services, read app databases, or demonstrate released product behavior.
