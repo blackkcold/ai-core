@@ -91,7 +91,7 @@ public struct SearchBudgets: Codable, Hashable, Sendable {
         self.maxSearches = SearchBudgets.clamp(maxSearches, low: 0, high: 6)
         self.maxCandidates = SearchBudgets.clamp(maxCandidates, low: 0, high: 24)
         self.maxReadDispatches = SearchBudgets.clamp(maxReadDispatches, low: 0, high: 5)
-        self.maxSuccessfulPages = SearchBudgets.clamp(maxSuccessfulPages, low: 0, high: 3)
+        self.maxSuccessfulPages = SearchBudgets.clamp(maxSuccessfulPages, low: 0, high: 4)
         self.maxConcurrentReads = SearchBudgets.clamp(maxConcurrentReads, low: 0, high: 2)
         self.maxModelDispatches = SearchBudgets.clamp(maxModelDispatches, low: 0, high: 2)
         self.dailySearchLimit = SearchBudgets.clamp(dailySearchLimit, low: 0, high: 20)

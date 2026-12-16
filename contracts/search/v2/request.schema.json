@@ -173,7 +173,7 @@
         "maxSuccessfulPages": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3
+          "maximum": 4
         },
         "maxConcurrentReads": {
           "type": "integer",

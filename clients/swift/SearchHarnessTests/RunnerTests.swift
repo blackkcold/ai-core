@@ -728,6 +728,99 @@ final class RunnerTests: XCTestCase {
         XCTAssertNil(slowResult.complete)
     }
 
+    func testBudgetAllowsOneFollowUpPageBeyondInitialThree() async throws {
+        XCTAssertEqual(
+            SearchBudgets(maxSuccessfulPages: 4).maxSuccessfulPages,
+            4,
+            "a four-page budget must remain available for one bounded follow-up read"
+        )
+        let snapshot = try makeSnapshot(
+            sources: [Fixture.source1, Fixture.source2],
+            candidates: [
+                SearchCandidate(
+                    id: "C7",
+                    title: "星港图书馆推迟开放",
+                    snippet: "通风系统仍在验收。",
+                    url: "https://news.example/c7"
+                )
+            ]
+        )
+        let request = makeRequest(
+            mode: .jsonBatch,
+            capabilities: Fixture.caps(jsonBatch: true),
+            evidence: .snapshot(snapshot),
+            budgets: SearchBudgets(maxReadDispatches: 5, maxSuccessfulPages: 4),
+            allowsOnlineTools: true,
+            initialUsage: RunUsage(searches: 2, reads: 3, successfulPages: 3)
+        )
+        let newSpan = EvidenceSpan(ref: "S2.1", sourceIndex: 2, text: Fixture.extra)
+        let model = ScriptedModel(replies: [
+            Fixture.tools([(id: "x1", op: "read", ref: "C7")]),
+            Fixture.answer(Fixture.extra, source: 2)
+        ])
+        let tools = ClosureToolPort { _, _, permit in
+            try permit.redeem()
+            return [
+                ToolResult(
+                    id: "x1",
+                    code: .ok,
+                    output: .string(Fixture.extra),
+                    admitted: AdmittedEvidence(
+                        visibleSpans: [newSpan],
+                        sources: [Fixture.source2]
+                    )
+                )
+            ]
+        }
+        let result = try await AICoreSearch.collect(
+            request: request,
+            ports: makePorts(model: model, tools: tools)
+        )
+        XCTAssertEqual(result.endReason, .success)
+        XCTAssertEqual(result.usage.models, 2)
+        XCTAssertEqual(result.usage.tools, 1)
+        XCTAssertEqual(result.usage.reads, 4)
+        XCTAssertEqual(result.usage.successfulPages, 4)
+        XCTAssertEqual(result.units.first?.ref, "S2.1")
+    }
+
+    func testFailedOnlineToolStillLetsModelAnswerFromBaseEvidence() async throws {
+        let snapshot = try makeSnapshot(
+            sources: [Fixture.source1, Fixture.source2],
+            candidates: [
+                SearchCandidate(
+                    id: "C7",
+                    title: "星港图书馆推迟开放",
+                    snippet: "通风系统仍在验收。",
+                    url: "https://news.example/c7"
+                )
+            ]
+        )
+        let request = makeRequest(
+            mode: .jsonBatch,
+            capabilities: Fixture.caps(jsonBatch: true),
+            evidence: .snapshot(snapshot),
+            allowsOnlineTools: true
+        )
+        let model = ScriptedModel(replies: [
+            Fixture.tools([(id: "x1", op: "read", ref: "C7")]),
+            Fixture.answer(Fixture.main, source: 1)
+        ])
+        let tools = ClosureToolPort { _, _, permit in
+            try permit.redeem()
+            return [ToolResult(id: "x1", code: .failed)]
+        }
+        let result = try await AICoreSearch.collect(
+            request: request,
+            ports: makePorts(model: model, tools: tools)
+        )
+        XCTAssertEqual(result.endReason, .success)
+        XCTAssertEqual(result.usage.models, 2)
+        XCTAssertEqual(result.usage.tools, 1)
+        XCTAssertEqual(result.usage.reads, 1)
+        XCTAssertEqual(result.units.first?.text, Fixture.main)
+    }
+
     func testLedgerPreventsSearchReadAndToolOverruns() async throws {
         let snapshot = try makeSnapshot(
             sources: [Fixture.source1, Fixture.source2],
