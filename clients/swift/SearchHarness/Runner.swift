@@ -66,6 +66,9 @@ private enum ReplyInterpretation {
 
 private enum ToolExecutionOutcome {
     case newEvidence
+    /// The tool call was accounted for but produced no new visible evidence.
+    /// In JSON batch mode the model may still answer from the base evidence.
+    case continueWithBase
     case terminal
 }
 
@@ -971,7 +974,7 @@ final class EngineController: @unchecked Sendable {
                     switch outcome {
                     case .terminal:
                         return
-                    case .newEvidence:
+                    case .newEvidence, .continueWithBase:
                         guard ledger.availableModelDispatches >= 1 else {
                             finishTerminal(.noPermit, detail: "model.continuationPermit")
                             return
@@ -1436,6 +1439,12 @@ final class EngineController: @unchecked Sendable {
                     finishTerminal(.timeout, detail: "tool.finishCutoff")
                     return .terminal
                 }
+                if effectiveMode == .jsonBatch, ledger.availableModelDispatches >= 1 {
+                    pendingContinuationResults = failed
+                    pendingNativeCallID = nil
+                    pendingNativeContinuation = nil
+                    return .continueWithBase
+                }
                 finishTerminal(.noNewEvidence, detail: "tool.failed")
                 return .terminal
             }
@@ -1512,6 +1521,12 @@ final class EngineController: @unchecked Sendable {
 
         guard accumulator.visibleSpans.count > baseView.spans.count else {
             lastToolResults = results.map { $0.modelResult() }
+            if effectiveMode == .jsonBatch, ledger.availableModelDispatches >= 1 {
+                pendingContinuationResults = results
+                pendingNativeCallID = nil
+                pendingNativeContinuation = nil
+                return .continueWithBase
+            }
             finishTerminal(.noNewEvidence, detail: "tool.noVisibleEvidence")
             return .terminal
         }

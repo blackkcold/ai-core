@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-12-16
+
+- **SearchHarness follow-up budget**: raised the `maxSuccessfulPages` ceiling from 3 to 4 in `SearchBudgets` and the v1/v2 request schemas, so a host that already used three initial pages can offer one bounded follow-up `read`/`search` tool without discarding the initial evidence budget. Contract fixture hashes are synchronized across both consumer repositories.
+- **SearchHarness failed-tool continuation**: in `jsonBatch` mode a failed tool call or a tool result that reveals no new visible spans now continues to the existing second answer turn with the tool results and the base evidence, instead of terminating the whole run as `noNewEvidence`. Timeouts, protocol violations, native continuation validation and single-permit runs keep their strict terminal behavior.
+- Verified offline with 55 Swift `AICoreSearchTests` and the Python search/release contract tests; no provider or model network calls were made.
+
 ## 1.2.0 — 2026-12-16
 
 - Includes existing changes after v1.1.0: d15a759 (24-provider routing, on-demand model discovery, reasoning-effort controls, GitHub Copilot CLI support, and search/MCP/store hardening) and 26c4c5c (25 registry profiles and Gemini support through the official isolated Antigravity CLI `agy`, separate from `GEMINI_API_KEY`).
