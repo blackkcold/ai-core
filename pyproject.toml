@@ -20,6 +20,9 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+signed-catalog = ["cryptography>=46"]
+
 [project.scripts]
 ai-core = "aicore.cli:main"
 ai-core-mcp = "aicore.mcp:main"
@@ -28,4 +31,4 @@ ai-core-mcp = "aicore.mcp:main"
 include = ["aicore*"]
 
 [tool.setuptools.package-data]
-aicore = ["providers.json"]
+aicore = ["providers.json", "model_catalog.json"]

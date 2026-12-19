@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "channel": "stable",
+  "revision": 0,
+  "models": [
+    {"provider": "command-code", "id": "deepseek/deepseek-v4-flash", "features": ["text"]}
+  ]
+}
