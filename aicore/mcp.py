@@ -49,7 +49,7 @@ TOOLS = [
              "enum": ["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"]},
          "session_id": {"type": "string", "minLength": 1, "maxLength": 180,
              "pattern": "^[A-Za-z0-9_.:-]{1,180}$",
-             "description": "Stable conversation ID; required by OpenCode Go."},
+             "description": "Stable conversation ID; required by OpenCode Go. Command Code generates a one-shot ID if omitted."},
          "region": {"type": "string",
              "description": "Optional provider endpoint region when supported."}}, "required": ["messages"]}},
     {"name": "generate_setup", "description": "Generate connection code for Python, TypeScript, Swift or curl.",

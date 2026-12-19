@@ -88,6 +88,19 @@
       "note": "No verified universal user-visible list-model endpoint; supply model ID explicitly."
     },
     {
+      "id": "command-code",
+      "name": "Command Code",
+      "base_url": "https://api.commandcode.ai/provider/v1",
+      "models_url": "https://api.commandcode.ai/provider/v1/models",
+      "protocol": "openai",
+      "auth": "bearer",
+      "key_env": "CMD_API_KEY",
+      "docs": "https://commandcode.ai/docs/provider",
+      "pricing": "https://commandcode.ai/docs/provider#pricing",
+      "keyless_model_discovery": true,
+      "note": "Explicit opt-in for Chat Completions. No automatic paid or free routing."
+    },
+    {
       "id": "openrouter",
       "name": "OpenRouter",
       "base_url": "https://openrouter.ai/api/v1",

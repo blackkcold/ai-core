@@ -52,6 +52,8 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
         else:
             url += "/chat/completions"
             headers = ['-H "Authorization: Bearer $' + p.key_env + '"']
+            if p.id == "command-code":
+                headers.append('-H "CommandCode-Session-Id: ${COMMAND_CODE_SESSION_ID:?set a conversation UUID}"')
         code = ("curl -sS -X POST " + shlex.quote(url) +
                 " -H 'Content-Type: application/json' " +
                 " ".join(headers) + " --data " + shlex.quote(json.dumps(payload)))

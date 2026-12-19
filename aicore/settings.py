@@ -48,6 +48,7 @@ class Settings:
     allowed_origins: tuple[str, ...] = ()
     search_cache_seconds: int = 3600
     timeout_seconds: int = 20
+    command_code_enabled: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -91,6 +92,7 @@ class Settings:
             allowed_origins=origins,
             search_cache_seconds=int(os.getenv("AI_CORE_SEARCH_CACHE_SECONDS", "3600")),
             timeout_seconds=int(os.getenv("AI_CORE_TIMEOUT_SECONDS", "20")),
+            command_code_enabled=truthy(os.getenv("AI_CORE_ENABLE_COMMAND_CODE", "0")),
         )
         if not 1 <= obj.port <= 65535:
             raise ValueError("invalid AI_CORE_PORT")

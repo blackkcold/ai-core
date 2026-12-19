@@ -58,3 +58,35 @@ Categories: `general`, `research`, `news`, `developer`, `books`. Paid/API-key so
 ## API and MCP
 
 OpenAPI: `/openapi.json`; stdio MCP: `ai-core-mcp`. Model tool calls are returned as inert data; a consuming application must authorize, log and execute them separately. Do not execute retrieved page content.
+
+### Embed the Python runtime (no HTTP server)
+
+Use `from aicore import Core, Settings, new_session_id`. Reuse one `Core` per
+trusted Python application and its durable SQLite state to share attempt limits.
+`core.chat(request)`, `core.stream(request)`, and `core.models(provider)` use
+the same gateway and catalog logic as the service. With `Core()`, paid chat is
+off. Use `Core(Settings.from_env())` only when your host deliberately supplies
+its runtime configuration. A context manager closes the runtime-owned database;
+a caller-supplied store stays caller-owned. Close interrupted streams before
+closing the runtime. Returned tools are data, not actions.
+
+Run the offline Observatory-style reference from the repo root:
+`python -m examples.embedded_observatory`. It uses a synthetic fixture, no real
+key, and no network. Keep the existing HTTP boundary for existing deployments
+that cannot run Python 3.11+ or need caller authentication.
+
+### Command Code Provider API
+
+Opt in with `AI_CORE_ENABLE_COMMAND_CODE=1`, `CMD_API_KEY` and a positive
+`AI_CORE_LLM_DAILY_LIMIT`; send `provider: "command-code"` and an exact
+Chat Completions model. The limit counts attempts per state database, not
+dollars, vendor plan credits, or per-app quotas. The route is never selected
+automatically, even for models described as free by the vendor.
+
+Call `new_session_id()` once **per conversation**, and reuse it for turns,
+streaming and caller-initiated retries. Omitting `session_id` generates a new
+one-shot UUID for each call. It is not an idempotency key; do not automatically
+replay partial streams. The header goes only to the [official Provider API](https://commandcode.ai/docs/provider#session-id);
+model discovery sends no session header. Responses, Messages, image generation
+and System One are outside this adapter. Upstream failures retain the gateway's
+sanitized error format.

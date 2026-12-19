@@ -41,7 +41,8 @@ class Service:
         self.chat = ChatGateway(self.store, transport,
                                 timeout=max(settings.timeout_seconds, 60),
                                 daily_limit=settings.llm_daily_limit,
-                                free_cloud_daily_limit=settings.free_cloud_daily_limit)
+                                free_cloud_daily_limit=settings.free_cloud_daily_limit,
+                                command_code_enabled=settings.command_code_enabled)
         self.fetcher = fetcher or fetch_page
 
     def serve(self):
