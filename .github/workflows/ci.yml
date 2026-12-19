@@ -24,10 +24,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Compile sources
         run: python -m compileall -q aicore tests
+      - name: Install package and optional catalog verifier
+        run: python -m pip install -e ".[signed-catalog]"
       - name: Run offline tests
         run: python -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Install package
-        run: python -m pip install -e .
       - name: CLI smoke checks
         run: |
           ai-core providers > /dev/null

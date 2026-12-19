@@ -90,3 +90,32 @@ replay partial streams. The header goes only to the [official Provider API](http
 model discovery sends no session header. Responses, Messages, image generation
 and System One are outside this adapter. Upstream failures retain the gateway's
 sanitized error format.
+
+### Optional online model metadata (separate from routing)
+
+Install `blackkcold-ai-core[signed-catalog]` from the reviewed package version.
+A trusted host can create `aicore.catalog_snapshot.SignedCatalog(store,
+url=..., public_key=...)` using its own fixed HTTPS JSON URL and pinned raw
+32-byte Ed25519 public key. Use a persistent `Store`. Call `read()` for
+offline startup and `refresh()` when your host explicitly requests a refresh.
+This never runs automatically, uses no model credentials, and does not replace
+`Core.models()` or provider discovery. The result is display metadata only
+(model identity and a short feature allowlist); it grants no account access.
+
+The publisher constructs a catalog with keys `schema_version` (1),
+`channel` (e.g. `stable`), increasing integer `revision`, and `models`
+(each row has only `provider`, `id`, and `features`). Call
+`sign_snapshot(snapshot, ed25519_private_key)` in a trusted release job and
+publish the returned JSON atomically. Keep the private key out of Git and
+consumer installations. Configure the URL and public key through the host
+release, not through the online document. No production key or URL is bundled.
+
+If networking, signature checks, schema checks, or revision checks fail,
+consumers retain the last verified snapshot or fall back to the bundled
+revision zero. Same-revision conflicting content is rejected. To roll back
+content, re-sign the earlier list with a **higher** revision; never delete the
+state database to downgrade. Key rotation requires updating the pinned host
+configuration; its new trust scope starts from the bundled data. This is not
+a freshness or availability guarantee: a hostile mirror can withhold updates.
+The snapshot cannot write endpoints, keys, budgets, executable code or paid
+route switches.
