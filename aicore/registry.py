@@ -94,7 +94,7 @@ def _provider_group(provider_id: str) -> str:
         return "local"
     if provider_id in {"github-copilot-cli", "agy"}:
         return "subscription"
-    if provider_id in {"openrouter", "opencode-go", "opencode-zen"}:
+    if provider_id in {"openrouter", "opencode-go", "opencode-zen", "command-code"}:
         return "aggregator"
     if provider_id in {"kimi", "glm", "minimax", "volcengine-ark",
                        "tencent-tokenhub", "alibaba", "siliconflow"}:

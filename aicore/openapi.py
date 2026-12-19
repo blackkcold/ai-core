@@ -25,7 +25,8 @@ def spec() -> dict:
             "stream": {"type": "boolean"},
             "tools": {"type": "array", "items": {"type": "object"}},
             "reasoning_effort": {"type": "string", "enum": ["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"]},
-            "session_id": {"type": "string", "minLength": 1, "maxLength": 180},
+            "session_id": {"type": "string", "minLength": 1, "maxLength": 180,
+                           "description": "Stable conversation ID. Command Code generates a one-shot ID if omitted."},
             "region": {"type": "string"}}},
         "SearchRequest": {"type": "object", "required": ["query"], "properties": {
             "query": {"type": "string", "minLength": 1, "maxLength": 600},

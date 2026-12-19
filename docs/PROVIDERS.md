@@ -2,18 +2,20 @@
 
 This lists registered adapters, not guaranteed live access, account entitlement or billing. Verify each official endpoint, price and access policy before using it in production. The authoritative registration files are aicore/providers.json, aicore/search.py, aicore/search_free.py and aicore/search_extra.py.
 
-## Model providers (25 registry profiles)
+## Model providers (26 registry profiles)
 
 | Group | Provider IDs | Adapter | Notes |
 |---|---|---|---|
 | Major native | openai, anthropic, gemini | OpenAI Chat / native Messages / native generateContent | Capabilities vary by model |
-| Aggregators and CLI | openrouter, opencode-go, opencode-zen, github-copilot-cli, agy | OpenAI Chat / official CLIs | Zen uses its official OpenAI-compatible inference route; Go needs a stable session ID; Copilot and `agy` use their official CLIs |
+| Aggregators and CLI | openrouter, opencode-go, opencode-zen, command-code, github-copilot-cli, agy | OpenAI Chat / official CLIs | Zen uses its official OpenAI-compatible inference route; Go needs a stable session ID; Copilot and `agy` use their official CLIs |
 | China / Asia | deepseek, kimi, glm, minimax, volcengine-ark, tencent-tokenhub, alibaba, siliconflow | OpenAI Chat | Regional endpoints and manual model IDs may be required |
 | Other hosted | xai, mistral, groq, together, fireworks, cerebras | OpenAI Chat | OpenAI-compatible does not promise Responses API parity |
 | Local / cloud Ollama | ollama-local, ollama-cloud | Native Ollama | Local no-key; cloud needs key and can cost money |
 | Local OpenAI API | lm-studio-local | OpenAI Chat | Only works after a local engine is started and model loaded |
 
 Provider-specific endpoint and authentication details live in `aicore/providers.json`. OpenCode Zen lists models from `https://opencode.ai/inference/v1/models` and chats at `https://opencode.ai/inference/openai/v1/chat/completions`; Go uses the `/inference/go/v1/models` catalog, `/inference/go/openai/v1` chat base and `x-opencode-session`. Ollama Cloud uses the authenticated native `https://ollama.com/api/tags` and `/api/chat` routes. Ark uses `GET /api/v3/models`. Tencent Hunyuan and partner models use TokenHub (`https://tokenhub.tencentmaas.com/v1`; international accounts use `https://tokenhub-intl.tencentmaas.com/v1`) and `TENCENT_TOKENHUB_API_KEY`.
+
+Command Code is an opt-in Chat Completions route; see [integration settings](INTEGRATION.md#command-code-provider-api).
 
 GitHub Copilot is a separate `github-copilot-cli` provider. It does not call the retired GitHub Models service and does not impersonate an undocumented Copilot HTTP API. Install/sign in with the official `copilot` CLI, or explicitly set `COPILOT_GITHUB_TOKEN`; AI Core forwards only that dedicated token and never forwards `GH_TOKEN`, `GITHUB_TOKEN` or other provider keys. Select the exact model manually from the CLI's official model picker. The isolated invocation pipes prompt text through stdin, restricts available tools to `ask_user` while also disabling it, denies read/write/shell/URL/memory tools, disables built-in MCPs, custom instructions and client telemetry, and does not claim streaming support.
 

@@ -4,7 +4,7 @@
   "release_date": "2026-12-16",
   "api_version": "v1",
   "providers": {
-    "model": 25,
+    "model": 26,
     "search": 19
   },
   "entrypoints": [

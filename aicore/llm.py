@@ -190,6 +190,10 @@ def _build_request(raw: dict, stream: bool, *,
         if not session_id:
             raise InvalidRequest("OpenCode Go requires a stable session_id")
         headers["x-opencode-session"] = session_id
+    elif provider.id == "command-code":
+        if base != "https://api.commandcode.ai/provider/v1":
+            raise InvalidRequest("Command Code requires its official Provider API endpoint")
+        headers["CommandCode-Session-Id"] = raw.get("session_id") or str(uuid.uuid4())
     messages = raw["messages"]
     maximum = raw.get("max_tokens", 1024)
     effort = raw.get("reasoning_effort", "auto")
@@ -417,10 +421,11 @@ class ChatGateway:
     def __init__(self, store: Store, transport: Transport | None = None, *,
                  timeout=60, daily_limit=0, free_cloud_daily_limit=20,
                  copilot_cli: CopilotCLIAdapter | None = None,
-                 agy_cli: AgyCLIAdapter | None = None):
+                 agy_cli: AgyCLIAdapter | None = None, command_code_enabled=False):
         self.store, self.transport, self.timeout = store, transport or Transport(), timeout
         self.daily_limit = daily_limit  # zero disables ordinary billable cloud requests
         self.free_cloud_daily_limit = free_cloud_daily_limit
+        self.command_code_enabled = command_code_enabled
         self.models = ModelCatalog(store, self.transport, timeout=min(timeout, 20))
         self.copilot_cli = copilot_cli or CopilotCLIAdapter(timeout=timeout)
         self.agy_cli = agy_cli or AgyCLIAdapter(timeout=timeout)
@@ -443,6 +448,8 @@ class ChatGateway:
                 timeout=min(self.timeout, 4), store=self.store, tenant=tenant)
             raw = {**raw, "provider": chosen_provider, "model": chosen_model}
         provider_profile = get_provider(raw["provider"])
+        if provider_profile.id == "command-code" and not self.command_code_enabled:
+            raise InvalidRequest("Command Code chat is opt-in (AI_CORE_ENABLE_COMMAND_CODE=1)")
         if provider_profile.protocol == "agy-cli":
             validate_agy_request(raw)
             model_id = raw["model"]

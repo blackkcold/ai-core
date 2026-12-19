@@ -180,10 +180,23 @@ def _normalized(provider, payload: dict) -> list[dict]:
             continue
         if provider.protocol == "gemini" and ident.startswith("models/"):
             ident = ident.removeprefix("models/")
+        endpoints = item.get("supported_endpoints")
+        command_endpoints = None
+        if provider.id == "command-code" and isinstance(endpoints, list):
+            command_endpoints = [
+                route for route in endpoints
+                if isinstance(route, str) and route.lstrip("/") in {
+                    "chat/completions", "v1/chat/completions", "provider/v1/chat/completions",
+                }
+            ]
+            if not command_endpoints:
+                continue
         if not ident or ident in seen:
             continue
         seen.add(ident)
         capabilities = {}
+        if command_endpoints:
+            capabilities["supported_endpoints"] = ["/v1/chat/completions"]
         if provider.id == "ollama-local" and _is_ollama_cloud_model(item, ident):
             capabilities["metered_proxy"] = True
         if isinstance(item.get("supportedGenerationMethods"), list):

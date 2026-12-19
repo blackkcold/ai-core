@@ -1,6 +1,6 @@
 # Provider 与模型能力指南
 
-AI Core 注册了 25 个模型 Provider。注册仅表示有通用适配配置，不代表账号已登录、模型可用或调用免费。正式请求通过固定 Provider ID 路由，不接受请求任意指定的上游 URL。
+AI Core 注册了 26 个模型 Provider。注册仅表示有通用适配配置，不代表账号已登录、模型可用或调用免费。正式请求通过固定 Provider ID 路由，不接受请求任意指定的上游 URL。
 
 ## 新增 Provider 路线
 
@@ -8,6 +8,7 @@ AI Core 注册了 25 个模型 Provider。注册仅表示有通用适配配置�
 |---|---|---|
 | `opencode-zen` | `https://opencode.ai/inference/v1/models`；OpenAI 兼容聊天基址 `https://opencode.ai/inference/openai/v1` | 可免密读取目录；推理需要 `OPENCODE_API_KEY` |
 | `opencode-go` | `https://opencode.ai/inference/go/v1/models`；聊天基址 `https://opencode.ai/inference/go/openai/v1` | `OPENCODE_API_KEY`；每个调用传稳定 `session_id`，网关映射到 `x-opencode-session` |
+| `command-code` | [官方 Provider API](https://commandcode.ai/docs/provider#session-id) | `CMD_API_KEY`；仅 Chat Completions，须显式启用；同一会话复用 `session_id`。 |
 | `ollama-cloud` | `https://ollama.com/api/tags` 与 `/api/chat` | `OLLAMA_API_KEY`；云模型可能计费。它与本机 `ollama-local` 分开统计和选择 |
 | `deepseek` | `https://api.deepseek.com/models` 与 `/chat/completions` | `DEEPSEEK_API_KEY`；目录返回模型支持的思考级别 |
 | `volcengine-ark` | `https://ark.cn-beijing.volces.com/api/v3/models` 与 OpenAI 兼容 `/chat/completions` | `ARK_API_KEY`；使用账号所在区域及目录公开的模型能力 |
