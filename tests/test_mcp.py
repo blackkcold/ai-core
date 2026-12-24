@@ -37,7 +37,7 @@ class MCPTests(unittest.TestCase):
         chat_properties = catalog["chat"]["properties"]
         self.assertEqual(chat_properties["reasoning_effort"]["enum"], [
             "auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"])
-        self.assertEqual(chat_properties["session_id"]["maxLength"], 180)
+        self.assertEqual(chat_properties["session_id"]["maxLength"], 256)
         self.assertIn("pattern", chat_properties["session_id"])
         self.assertEqual(chat_properties["region"]["type"], "string")
 

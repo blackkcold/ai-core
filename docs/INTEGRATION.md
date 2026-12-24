@@ -58,3 +58,81 @@ Categories: `general`, `research`, `news`, `developer`, `books`. Paid/API-key so
 ## API and MCP
 
 OpenAPI: `/openapi.json`; stdio MCP: `ai-core-mcp`. Model tool calls are returned as inert data; a consuming application must authorize, log and execute them separately. Do not execute retrieved page content.
+
+### Embed the Python runtime (no HTTP server)
+
+Use `from aicore import Core, Settings, new_session_id`. Reuse one `Core` per
+trusted Python application and its durable SQLite state to share attempt limits.
+`core.chat(request)`, `core.stream(request)`, and `core.models(provider)` use
+the same gateway and catalog logic as the service. With `Core()`, paid chat is
+off. Use `Core(Settings.from_env())` only when your host deliberately supplies
+its runtime configuration. A context manager closes the runtime-owned database;
+a caller-supplied store stays caller-owned. Close interrupted streams before
+closing the runtime. Returned tools are data, not actions.
+
+Run the offline Observatory-style reference from the repo root:
+`python -m examples.embedded_observatory`. It uses a synthetic fixture, no real
+key, and no network. Keep the existing HTTP boundary for existing deployments
+that cannot run Python 3.11+ or need caller authentication.
+
+### Command Code Provider API
+
+Opt in with `AI_CORE_ENABLE_COMMAND_CODE=1`, `CMD_API_KEY` and a positive
+`AI_CORE_LLM_DAILY_LIMIT`; send `provider: "command-code"` and an exact
+Chat Completions model. The limit counts attempts per state database, not
+dollars, vendor plan credits, or per-app quotas. The route is never selected
+automatically, even for models described as free by the vendor.
+
+Command Code's current [Provider API session contract](https://commandcode.ai/docs/provider#session-id)
+takes effect December 23, 2026 at 23:59 UTC (December 24 at 07:59 Beijing time);
+GOAT/Pro/Max requests missing a valid ID receive an uncharged HTTP 400.
+AI Core's adapter addresses Chat Completions only. Call `new_session_id()` once
+**per conversation**, and reuse it for turns, streaming and caller-initiated
+retries. Omitting `session_id` generates a new one-shot UUID for each call.
+The explicit ID must be printable ASCII, 1–256 characters, without leading or
+trailing whitespace or placeholder literals such as null/undefined. Other
+providers retain their narrower existing validation. On the authenticated HTTP
+gateway, an explicit JSON `session_id` takes precedence; otherwise the canonical
+`CommandCode-Session-Id` and documented agent aliases are accepted in vendor
+priority order, including `x-session-id`. They are never forwarded to unrelated
+providers. Duplicate values of the selected header are rejected.
+The CLI accepts `--session-id`. Generated examples require
+`COMMAND_CODE_SESSION_ID` from the caller's environment; set a new value for
+each independent conversation. Docker Compose passes the opt-in and credential
+settings explicitly (both remain off/empty by default). It is not an idempotency key; do not automatically
+replay partial streams. The header goes only to the [official Provider API](https://commandcode.ai/docs/provider#session-id);
+model discovery sends no session header. Responses, Messages, image generation
+and System One are outside this adapter. Upstream failures retain the gateway's
+sanitized error format. Native Hermes v1.0.8+ supports the direct official host;
+older or relayed clients must independently verify session continuity through
+their gateway. AI Core does not change their configuration or infer upstream
+compatibility from a model name.
+
+### Optional online model metadata (separate from routing)
+
+Install `blackkcold-ai-core[signed-catalog]` from the reviewed package version.
+A trusted host can create `aicore.catalog_snapshot.SignedCatalog(store,
+url=..., public_key=...)` using its own fixed HTTPS JSON URL and pinned raw
+32-byte Ed25519 public key. Use a persistent `Store`. Call `read()` for
+offline startup and `refresh()` when your host explicitly requests a refresh.
+This never runs automatically, uses no model credentials, and does not replace
+`Core.models()` or provider discovery. The result is display metadata only
+(model identity and a short feature allowlist); it grants no account access.
+
+The publisher constructs a catalog with keys `schema_version` (1),
+`channel` (e.g. `stable`), increasing integer `revision`, and `models`
+(each row has only `provider`, `id`, and `features`). Call
+`sign_snapshot(snapshot, ed25519_private_key)` in a trusted release job and
+publish the returned JSON atomically. Keep the private key out of Git and
+consumer installations. Configure the URL and public key through the host
+release, not through the online document. No production key or URL is bundled.
+
+If networking, signature checks, schema checks, or revision checks fail,
+consumers retain the last verified snapshot or fall back to the bundled
+revision zero. Same-revision conflicting content is rejected. To roll back
+content, re-sign the earlier list with a **higher** revision; never delete the
+state database to downgrade. Key rotation requires updating the pinned host
+configuration; its new trust scope starts from the bundled data. This is not
+a freshness or availability guarantee: a hostile mirror can withhold updates.
+The snapshot cannot write endpoints, keys, budgets, executable code or paid
+route switches.

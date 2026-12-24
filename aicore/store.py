@@ -42,6 +42,39 @@ class Store:
                             "tenant TEXT NOT NULL, provider TEXT NOT NULL, model TEXT NOT NULL, "
                             "input_tokens INTEGER, output_tokens INTEGER, at INTEGER NOT NULL)")
 
+            self.db.execute("CREATE TABLE IF NOT EXISTS signed_catalog ("
+                            "scope TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
+                            "digest TEXT NOT NULL, envelope TEXT NOT NULL)")
+
+    def catalog_get(self, scope: str) -> dict | None:
+        with self.lock:
+            row = self.db.execute(
+                "SELECT revision,digest,envelope FROM signed_catalog WHERE scope=?", (scope,)
+            ).fetchone()
+            return dict(row) if row else None
+
+    def catalog_accept(self, scope: str, revision: int, digest: str, envelope: str) -> str:
+        # Single atomic upsert; concurrent processes cannot downgrade this row.
+        with self.lock:
+            changed = self.db.execute(
+                "INSERT INTO signed_catalog VALUES(?,?,?,?) "
+                "ON CONFLICT(scope) DO UPDATE SET revision=excluded.revision, "
+                "digest=excluded.digest,envelope=excluded.envelope "
+                "WHERE excluded.revision > signed_catalog.revision",
+                (scope, revision, digest, envelope),
+            ).rowcount
+            if changed:
+                return "updated"
+            row = self.catalog_get(scope)
+            if row and row["revision"] == revision and row["digest"] == digest:
+                # Authenticated identical payload may repair a corrupted copy.
+                self.db.execute(
+                    "UPDATE signed_catalog SET envelope=? WHERE scope=? AND revision=? AND digest=?",
+                    (envelope, scope, revision, digest),
+                )
+                return "unchanged"
+            return "rejected"
+
     def close(self):
         with self.lock:
             self.db.close()

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 2026-12-24
+
+- Add opt-in Command Code Chat Completions with stable session IDs, official HTTP agent-header aliases, validated IDs, independent conversation isolation, CLI and generated examples. Match the December 23 23:59 UTC enforcement contract; no automatic paid routing or silent retry.
+- Add an in-process Python Core for chat, streaming and model discovery, sharing gateway budgets and transport.
+- Add optional Ed25519-signed advisory catalog snapshots, persistent anti-rollback/equivocation safeguards and offline fallback. No default production endpoint/key or executable updates.
+- Wire explicit Command Code settings through Docker Compose; retain all existing defaults and downstream integrations.
+
 ## 1.3.0 — 2026-12-16
 
 - **SearchHarness follow-up budget**: raised the `maxSuccessfulPages` ceiling from 3 to 4 in `SearchBudgets` and the v1/v2 request schemas, so a host that already used three initial pages can offer one bounded follow-up `read`/`search` tool without discarding the initial evidence budget. Contract fixture hashes are synchronized across both consumer repositories.

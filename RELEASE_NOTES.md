@@ -1,15 +1,13 @@
-# AI Core v1.3.0 — SearchHarness follow-up budget and resilient tool continuation
-
-This patch-level release improves the embeddable `AICoreSearch` SwiftPM harness used by lightweight research hosts. Existing provider, quota and HTTP/MCP API defaults are unchanged.
+# AI Core v1.4.0 — Command Code, embedded Python Core, signed model catalog
 
 ## Included
 
-- **One bounded follow-up page budget**: `SearchBudgets.maxSuccessfulPages` now accepts up to 4 (default remains 3), and the H1/H2 request schemas and pinned contract fixtures are synchronized. A host that spent three successful pages in its initial retrieval can keep one additional page for a model-requested follow-up without lifting the other hard ceilings.
-- **Tool failures no longer discard answerable evidence**: in `jsonBatch` tool mode, a failed tool execution or a batch that produces no new visible spans continues to the bounded second model turn with the tool results while keeping the base evidence visible. The model can still answer from the original evidence; protocol violations, deadline cutoffs, native continuation checks and one-permit runs retain their strict terminal behavior.
-- **Verification**: 55 offline Swift `AICoreSearchTests` passed locally, including the new budget and failed-tool continuation regressions; Python search-contract tests passed with the updated pinned fixture hashes. No live provider or model calls were made.
+- **Command Code Provider API:** explicitly enabled Chat Completions, stable conversation-scoped session ID in streaming and non-streaming requests, official inbound agent-header aliases for the authenticated HTTP gateway, CLI support, generated integration examples and Docker Compose configuration. The official GOAT/Pro/Max enforcement time is December 23, 2026 at 23:59 UTC; omitted local IDs get an independent UUID. Invalid supplied values are rejected before dispatch. No automatic routing, unrelated-provider header forwarding or partial-stream replay.
+- **Embedded Python Core:** in-process chat, stream and models entry points reuse the same gateway, quota and transport behavior. Existing HTTP/MCP and language clients remain supported.
+- **Signed online model metadata:** optional Ed25519 verification with host-controlled pinned URL/key, persistent rollback and equivocation protection, and bundled/last-good offline fallback. Metadata is advisory and cannot configure routes, spend, credentials or code.
 
-## Compatibility and boundaries
+## Compatibility and verification
 
-`AICoreSearch` remains an embeddable library module with host-injected retrieval, model transport, policy and verification ports; it has no standalone HTTP API or service. The harness contracts still reject unknown capabilities and unbounded requests, and these fixtures verify deterministic contract behavior only — not live provider quota, model quality or UI integration.
+This release preserves the v1 HTTP/MCP API, default local-first behavior and zero ordinary-cloud-call budget. Command Code's Responses, Messages, image generation and System One remain outside this adapter. No real provider credentials, paid inference, downstream deployment or production catalog endpoint/key were used. The GitHub release workflow publishes only after Python matrix, native Swift/SwiftPM, TypeScript, Kotlin and container checks pass.
 
-MIT licensed. See the repository documentation for deployment and operation.
+See [integration documentation](docs/INTEGRATION.md) and [Command Code's official contract](https://commandcode.ai/docs/provider#session-id). MIT licensed.

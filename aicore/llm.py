@@ -24,6 +24,20 @@ from .free import LOCAL_PROVIDERS, choose_free_model, local_is_unmetered, free_c
 MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9_./:+-]{1,180}$")
 MAX_REQUEST_BYTES = 256_000
 MAX_STREAM_BYTES = 8_000_000
+COMMAND_CODE_SESSION_HEADERS = (
+    "CommandCode-Session-Id", "X-Claude-Code-Session-Id", "session-id",
+    "session_id", "x-session-affinity", "x-deepseek-harness-session-id",
+    "agent-session-id", "x-session-id",
+)
+
+
+def command_code_session_id(value: object) -> str:
+    # Printable ASCII, excluding ambiguous HTTP whitespace and placeholder literals.
+    if (not isinstance(value, str) or not re.fullmatch(r"[ -~]{1,256}", value)
+            or value != value.strip() or value.lower() in {"null", "undefined"}):
+        raise InvalidRequest("invalid Command Code session_id")
+    return value
+
 
 
 def validate_chat(raw: dict) -> dict:
@@ -60,8 +74,11 @@ def validate_chat(raw: dict) -> dict:
             "auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"}:
         raise InvalidRequest("invalid reasoning_effort")
     session_id = raw.get("session_id")
-    if session_id is not None and (not isinstance(session_id, str) or
-                                   not re.fullmatch(r"[A-Za-z0-9_.:-]{1,180}", session_id)):
+    if provider == "command-code":
+        if "session_id" in raw:
+            command_code_session_id(session_id)
+    elif session_id is not None and (not isinstance(session_id, str) or
+                                     not re.fullmatch(r"[A-Za-z0-9_.:-]{1,180}", session_id)):
         raise InvalidRequest("invalid session_id")
     try:
         encoded = json.dumps(raw, allow_nan=False).encode("utf-8")
@@ -190,6 +207,11 @@ def _build_request(raw: dict, stream: bool, *,
         if not session_id:
             raise InvalidRequest("OpenCode Go requires a stable session_id")
         headers["x-opencode-session"] = session_id
+    elif provider.id == "command-code":
+        if base != "https://api.commandcode.ai/provider/v1":
+            raise InvalidRequest("Command Code requires its official Provider API endpoint")
+        headers["CommandCode-Session-Id"] = (command_code_session_id(raw["session_id"])
+                                            if "session_id" in raw else str(uuid.uuid4()))
     messages = raw["messages"]
     maximum = raw.get("max_tokens", 1024)
     effort = raw.get("reasoning_effort", "auto")
@@ -417,10 +439,11 @@ class ChatGateway:
     def __init__(self, store: Store, transport: Transport | None = None, *,
                  timeout=60, daily_limit=0, free_cloud_daily_limit=20,
                  copilot_cli: CopilotCLIAdapter | None = None,
-                 agy_cli: AgyCLIAdapter | None = None):
+                 agy_cli: AgyCLIAdapter | None = None, command_code_enabled=False):
         self.store, self.transport, self.timeout = store, transport or Transport(), timeout
         self.daily_limit = daily_limit  # zero disables ordinary billable cloud requests
         self.free_cloud_daily_limit = free_cloud_daily_limit
+        self.command_code_enabled = command_code_enabled
         self.models = ModelCatalog(store, self.transport, timeout=min(timeout, 20))
         self.copilot_cli = copilot_cli or CopilotCLIAdapter(timeout=timeout)
         self.agy_cli = agy_cli or AgyCLIAdapter(timeout=timeout)
@@ -443,6 +466,8 @@ class ChatGateway:
                 timeout=min(self.timeout, 4), store=self.store, tenant=tenant)
             raw = {**raw, "provider": chosen_provider, "model": chosen_model}
         provider_profile = get_provider(raw["provider"])
+        if provider_profile.id == "command-code" and not self.command_code_enabled:
+            raise InvalidRequest("Command Code chat is opt-in (AI_CORE_ENABLE_COMMAND_CODE=1)")
         if provider_profile.protocol == "agy-cli":
             validate_agy_request(raw)
             model_id = raw["model"]

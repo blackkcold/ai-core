@@ -11,12 +11,14 @@
 
 ## 核心能力
 
-- 25 个模型 Provider 配置、按需官方模型发现与免费模型发现
+- 26 个模型 Provider 配置、按需官方模型发现与免费模型发现
 - 统一对话、工具调用、流式输出、按模型映射思考强度及多协议适配
 - 19 个搜索来源：免密钥公共数据源、可选 API、自建搜索
 - REST、MCP、安全网页读取、身份认证、缓存与用量管理
 - Python、TypeScript、Swift、Kotlin 客户端
 - Ollama / LM Studio 本地免费模型优先；可选 OpenRouter 免费模型路由
+- 可内嵌 Python `Core`，无需独立 HTTP 服务即可对话、流式输出和发现模型
+- 可选 Command Code Chat Completions，会话级 Session ID；可选 Ed25519 签名模型目录在线更新
 - 可选 `agy` 接入官方 Antigravity CLI Gemini 模型，与 `GEMINI_API_KEY` API Provider 分开
 
 ## 安装

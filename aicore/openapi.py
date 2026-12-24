@@ -25,7 +25,8 @@ def spec() -> dict:
             "stream": {"type": "boolean"},
             "tools": {"type": "array", "items": {"type": "object"}},
             "reasoning_effort": {"type": "string", "enum": ["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"]},
-            "session_id": {"type": "string", "minLength": 1, "maxLength": 180},
+            "session_id": {"type": "string", "minLength": 1, "maxLength": 256, "pattern": "^[!-~](?:[ -~]{0,254}[!-~])?$",
+                           "description": "Stable conversation ID. Command Code: printable ASCII 1..256, no edge whitespace or placeholder literals; omission creates one-shot UUID. Other providers: [A-Za-z0-9_.:-] 1..180."},
             "region": {"type": "string"}}},
         "SearchRequest": {"type": "object", "required": ["query"], "properties": {
             "query": {"type": "string", "minLength": 1, "maxLength": 600},

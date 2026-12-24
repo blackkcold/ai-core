@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from .errors import CoreError, InvalidRequest
 from .generator import generate_setup
-from .llm import ChatGateway
+from .llm import ChatGateway, COMMAND_CODE_SESSION_HEADERS
 from .models import ModelCatalog
 from .openapi import spec as openapi_spec
 from .metadata import ReferenceCatalog
@@ -41,7 +41,8 @@ class Service:
         self.chat = ChatGateway(self.store, transport,
                                 timeout=max(settings.timeout_seconds, 60),
                                 daily_limit=settings.llm_daily_limit,
-                                free_cloud_daily_limit=settings.free_cloud_daily_limit)
+                                free_cloud_daily_limit=settings.free_cloud_daily_limit,
+                                command_code_enabled=settings.command_code_enabled)
         self.fetcher = fetcher or fetch_page
 
     def serve(self):
@@ -122,7 +123,8 @@ class Service:
                 self._cors()
                 self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
                 self.send_header("Access-Control-Allow-Headers",
-                                 "Authorization, Content-Type, X-AI-Core-Token, X-AI-Core-Project")
+                                 "Authorization, Content-Type, X-AI-Core-Token, X-AI-Core-Project, " +
+                                 ", ".join(COMMAND_CODE_SESSION_HEADERS))
                 self.send_header("Access-Control-Max-Age", "3600")
                 self.end_headers()
 
@@ -227,6 +229,17 @@ class Service:
                             raise InvalidRequest("url must be a string")
                         result = service.fetcher(body["url"])
                     elif path == "/v1/chat/completions":
+                        # Accept official agent session headers only on the explicit
+                        # Command Code route, after caller authentication. The
+                        # existing explicit JSON field takes precedence.
+                        if body.get("provider") == "command-code" and "session_id" not in body:
+                            for name in COMMAND_CODE_SESSION_HEADERS:
+                                values = self.headers.get_all(name, [])
+                                if values:
+                                    if len(values) != 1:
+                                        raise InvalidRequest("duplicate Command Code session header")
+                                    body["session_id"] = values[0]
+                                    break
                         if body.get("stream") is True:
                             self._stream(body, tenant)
                             return

@@ -1,0 +1,60 @@
+"""In-process AI Core entry point for trusted Python applications."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from uuid import uuid4
+
+from .llm import ChatGateway
+from .settings import Settings
+from .store import Store
+from .transport import Transport
+
+
+def new_session_id() -> str:
+    """Create one opaque ID per conversation; keep it for subsequent turns."""
+    return str(uuid4())
+
+
+class Core:
+    """Reuse one instance and durable state database per host application.
+
+    This interface is not an authentication boundary. Use HTTP/MCP for callers
+    your application does not trust. Close streams before closing the runtime.
+    """
+
+    def __init__(self, settings: Settings | None = None, *,
+                 store: Store | None = None, transport: Transport | None = None):
+        settings = settings if settings is not None else Settings()
+        self._owns_store = store is None
+        self._store = store if store is not None else Store(settings.state_db)
+        self._gateway = ChatGateway(
+            self._store, transport, timeout=max(settings.timeout_seconds, 60),
+            daily_limit=settings.llm_daily_limit,
+            free_cloud_daily_limit=settings.free_cloud_daily_limit,
+            command_code_enabled=settings.command_code_enabled,
+        )
+
+    def chat(self, request: dict) -> dict:
+        """Return one normalized completion. Returned tool calls are inert."""
+        return self._gateway.chat(request)
+
+    def stream(self, request: dict) -> Iterator[dict]:
+        """Iterate normalized chunks. Close the iterator if stopping early."""
+        return self._gateway.stream(request)
+
+    def models(self, provider: str, *, refresh: bool = False,
+               region: str | None = None) -> dict:
+        """List models using the same provider discovery/cache as the service."""
+        return self._gateway.models.list(provider, refresh=refresh, region=region)
+
+    def close(self) -> None:
+        if self._owns_store:
+            self._store.close()
+            self._owns_store = False
+
+    def __enter__(self) -> Core:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
