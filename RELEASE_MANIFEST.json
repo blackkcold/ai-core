@@ -1,7 +1,7 @@
 {
   "name": "AI Core",
-  "version": "1.3.0",
-  "release_date": "2026-12-16",
+  "version": "1.4.0",
+  "release_date": "2026-12-24",
   "api_version": "v1",
   "providers": {
     "model": 26,
@@ -21,7 +21,11 @@
     "/v1/usage",
     "/v1/free/models",
     "ai-core free-models",
-    "ai-core setup-free"
+    "ai-core setup-free",
+    "aicore.Core.chat",
+    "aicore.Core.stream",
+    "aicore.Core.models",
+    "aicore.catalog_snapshot.SignedCatalog"
   ],
   "clients": [
     "Python",
@@ -40,7 +44,9 @@
     "Kotlin/JVM client compile",
     "Docker Compose default and local-llm profile validation",
     "Offline MCP free search contract fixtures",
-    "Offline search harness C0 contract fixtures"
+    "Offline search harness C0 contract fixtures",
+    "Command Code session contract (HTTP/MCP/CLI/embedded; offline)",
+    "Ed25519 signed catalog rollback and concurrent refresh fixtures"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -58,7 +64,9 @@
     ],
     "model_default": "auto (local Ollama/LM Studio; optional keyed openrouter/free)",
     "free_cloud_daily_limit": 20,
-    "local_llm_requires_runtime_and_download": true
+    "local_llm_requires_runtime_and_download": true,
+    "command_code_enabled": false,
+    "signed_catalog_refresh": "explicit host opt-in; no default production URL or key"
   },
   "notes": [
     "Cloud vendor live authentication and paid billing are not tested without credentials",
@@ -69,6 +77,8 @@
     "Downstream business repositories are unchanged",
     "Search and model usage counters track local dispatch, not provider invoices",
     "Optional AICoreSearch SwiftPM module is an embeddable source library with no standalone HTTP API; the legacy single-file Swift client remains separate",
-    "Search harness C0 fixtures verify deterministic contract and rejection behavior, not live model/search quality or UI integration"
+    "Search harness C0 fixtures verify deterministic contract and rejection behavior, not live model/search quality or UI integration",
+    "Command Code Chat Completions only, direct official Provider API with canonical session header; Responses, Messages, image generation and System One not implemented by this adapter",
+    "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519"
   ]
 }

@@ -17,6 +17,8 @@ A lightweight, MIT-licensed AI integration core for multiple applications.
 - Authenticated REST gateway, MCP tools, safe HTTPS reader, caching and usage quotas
 - Python, TypeScript, Swift and Kotlin clients; Docker or local deployment
 - Local-first free inference with Ollama or LM Studio; optional keyed OpenRouter free route
+- Embedded Python `Core` for chat, streaming and model discovery without an HTTP server
+- Opt-in Command Code Chat Completions with conversation-scoped session IDs; optional Ed25519-signed advisory model catalog refresh
 - Optional `agy` route through the official Antigravity CLI for Gemini models; separate from `GEMINI_API_KEY`
 
 ## Install

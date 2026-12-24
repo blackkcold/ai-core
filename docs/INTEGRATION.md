@@ -83,13 +83,30 @@ Chat Completions model. The limit counts attempts per state database, not
 dollars, vendor plan credits, or per-app quotas. The route is never selected
 automatically, even for models described as free by the vendor.
 
-Call `new_session_id()` once **per conversation**, and reuse it for turns,
-streaming and caller-initiated retries. Omitting `session_id` generates a new
-one-shot UUID for each call. It is not an idempotency key; do not automatically
+Command Code's current [Provider API session contract](https://commandcode.ai/docs/provider#session-id)
+takes effect December 23, 2026 at 23:59 UTC (December 24 at 07:59 Beijing time);
+GOAT/Pro/Max requests missing a valid ID receive an uncharged HTTP 400.
+AI Core's adapter addresses Chat Completions only. Call `new_session_id()` once
+**per conversation**, and reuse it for turns, streaming and caller-initiated
+retries. Omitting `session_id` generates a new one-shot UUID for each call.
+The explicit ID must be printable ASCII, 1–256 characters, without leading or
+trailing whitespace or placeholder literals such as null/undefined. Other
+providers retain their narrower existing validation. On the authenticated HTTP
+gateway, an explicit JSON `session_id` takes precedence; otherwise the canonical
+`CommandCode-Session-Id` and documented agent aliases are accepted in vendor
+priority order, including `x-session-id`. They are never forwarded to unrelated
+providers. Duplicate values of the selected header are rejected.
+The CLI accepts `--session-id`. Generated examples require
+`COMMAND_CODE_SESSION_ID` from the caller's environment; set a new value for
+each independent conversation. Docker Compose passes the opt-in and credential
+settings explicitly (both remain off/empty by default). It is not an idempotency key; do not automatically
 replay partial streams. The header goes only to the [official Provider API](https://commandcode.ai/docs/provider#session-id);
 model discovery sends no session header. Responses, Messages, image generation
 and System One are outside this adapter. Upstream failures retain the gateway's
-sanitized error format.
+sanitized error format. Native Hermes v1.0.8+ supports the direct official host;
+older or relayed clients must independently verify session continuity through
+their gateway. AI Core does not change their configuration or infer upstream
+compatibility from a model name.
 
 ### Optional online model metadata (separate from routing)
 

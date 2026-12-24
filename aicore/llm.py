@@ -24,6 +24,20 @@ from .free import LOCAL_PROVIDERS, choose_free_model, local_is_unmetered, free_c
 MODEL_PATTERN = re.compile(r"^[a-zA-Z0-9_./:+-]{1,180}$")
 MAX_REQUEST_BYTES = 256_000
 MAX_STREAM_BYTES = 8_000_000
+COMMAND_CODE_SESSION_HEADERS = (
+    "CommandCode-Session-Id", "X-Claude-Code-Session-Id", "session-id",
+    "session_id", "x-session-affinity", "x-deepseek-harness-session-id",
+    "agent-session-id", "x-session-id",
+)
+
+
+def command_code_session_id(value: object) -> str:
+    # Printable ASCII, excluding ambiguous HTTP whitespace and placeholder literals.
+    if (not isinstance(value, str) or not re.fullmatch(r"[ -~]{1,256}", value)
+            or value != value.strip() or value.lower() in {"null", "undefined"}):
+        raise InvalidRequest("invalid Command Code session_id")
+    return value
+
 
 
 def validate_chat(raw: dict) -> dict:
@@ -60,8 +74,11 @@ def validate_chat(raw: dict) -> dict:
             "auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"}:
         raise InvalidRequest("invalid reasoning_effort")
     session_id = raw.get("session_id")
-    if session_id is not None and (not isinstance(session_id, str) or
-                                   not re.fullmatch(r"[A-Za-z0-9_.:-]{1,180}", session_id)):
+    if provider == "command-code":
+        if "session_id" in raw:
+            command_code_session_id(session_id)
+    elif session_id is not None and (not isinstance(session_id, str) or
+                                     not re.fullmatch(r"[A-Za-z0-9_.:-]{1,180}", session_id)):
         raise InvalidRequest("invalid session_id")
     try:
         encoded = json.dumps(raw, allow_nan=False).encode("utf-8")
@@ -193,7 +210,8 @@ def _build_request(raw: dict, stream: bool, *,
     elif provider.id == "command-code":
         if base != "https://api.commandcode.ai/provider/v1":
             raise InvalidRequest("Command Code requires its official Provider API endpoint")
-        headers["CommandCode-Session-Id"] = raw.get("session_id") or str(uuid.uuid4())
+        headers["CommandCode-Session-Id"] = (command_code_session_id(raw["session_id"])
+                                            if "session_id" in raw else str(uuid.uuid4()))
     messages = raw["messages"]
     maximum = raw.get("max_tokens", 1024)
     effort = raw.get("reasoning_effort", "auto")

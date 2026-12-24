@@ -44,6 +44,7 @@ def parser():
     chat.add_argument("--model", default="auto")
     chat.add_argument("--reasoning-effort", default="auto",
                       choices=["auto", "none", "minimal", "low", "medium", "high", "xhigh", "max"])
+    chat.add_argument("--session-id", help="Opaque ID reused for the same conversation; omit for a one-shot Command Code request")
     prompt_group = chat.add_mutually_exclusive_group(required=True)
     prompt_group.add_argument("--prompt")
     prompt_group.add_argument("--prompt-stdin", action="store_true",
@@ -99,9 +100,12 @@ def main(argv=None):
                         prompt = sys.stdin.read(262145)
                         if len(prompt.encode("utf-8")) > 256_000:
                             raise ValueError("prompt from stdin exceeds 256 kB")
-                    value = service.chat.chat({"provider": args.provider, "model": args.model,
-                                               "messages": [{"role": "user", "content": prompt}],
-                                               "reasoning_effort": args.reasoning_effort})
+                    request = {"provider": args.provider, "model": args.model,
+                               "messages": [{"role": "user", "content": prompt}],
+                               "reasoning_effort": args.reasoning_effort}
+                    if args.session_id is not None:
+                        request["session_id"] = args.session_id
+                    value = service.chat.chat(request)
                 elif args.command == "free-models":
                     from .free import free_catalog
                     value = free_catalog(service.chat.transport)

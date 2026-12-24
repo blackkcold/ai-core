@@ -149,3 +149,81 @@ class CommandCodeTests(unittest.TestCase):
         code = generate_setup("command-code", mode="native", language="curl")["code"]
         self.assertIn(BASE + "/chat/completions", code)
         self.assertIn("CommandCode-Session-Id: ${COMMAND_CODE_SESSION_ID:?", code)
+
+    def test_latest_session_value_contract(self):
+        for invalid in ("", None, "null", "UNDEFINED", " leading", "trailing ",
+                        "x" * 257, "bad\x7f", "bad\nheader", "非ASCII", 42):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(InvalidRequest):
+                    self.core.chat({**RAW, "session_id": invalid})
+                with self.assertRaises(InvalidRequest):
+                    list(self.core.stream({**RAW, "session_id": invalid}))
+        self.assertEqual(self.transport.calls, [])
+        for valid in ("a" * 256, "conversation / 1"):
+            self.core.chat({**RAW, "session_id": valid})
+            self.assertEqual(self.transport.calls[-1][2]["headers"][HEADER], valid)
+        # Existing OpenCode Go contract remains narrower.
+        with self.assertRaises(InvalidRequest):
+            self.core.chat({**RAW, "provider": "opencode-go", "session_id": "x" * 181})
+
+    def test_http_agent_header_forwarding_and_no_leak(self):
+        service = Service(self.settings, self.store, transport=self.transport)
+        server = service.serve()
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        def call(body, headers):
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=4)
+            try:
+                conn.request("POST", "/v1/chat/completions", json.dumps(body),
+                             headers={"Content-Type": "application/json", **headers})
+                response = conn.getresponse()
+                return response.status, response.read()
+            finally:
+                conn.close()
+        try:
+            self.assertEqual(call(RAW, {"x-session-id": "session-a"})[0], 200)
+            self.assertEqual(call({**RAW, "stream": True}, {"x-session-id": "session-a"})[0], 200)
+            self.assertEqual(call(RAW, {"commandcode-session-id": "session-b",
+                                       "x-session-id": "ignored"})[0], 200)
+            self.assertEqual(call({**RAW, "session_id": "explicit"}, {HEADER: "ignored"})[0], 200)
+            self.assertEqual(call(RAW, {HEADER: "undefined"})[0], 422)
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=4)
+            try:
+                payload = json.dumps(RAW).encode()
+                conn.putrequest("POST", "/v1/chat/completions")
+                conn.putheader("Content-Type", "application/json")
+                conn.putheader("Content-Length", str(len(payload)))
+                conn.putheader(HEADER, "duplicate-a")
+                conn.putheader(HEADER, "duplicate-b")
+                conn.endheaders(payload)
+                response = conn.getresponse()
+                self.assertEqual(response.status, 422)
+                response.read()
+            finally:
+                conn.close()
+            self.assertEqual(call({**RAW, "provider": "opencode-go", "session_id": "go"},
+                                  {HEADER: "do-not-leak"})[0], 200)
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(3)
+        headers = [call[2]["headers"] for call in self.transport.calls]
+        self.assertEqual([h[HEADER] for h in headers[:-1]], ["session-a", "session-a", "session-b", "explicit"])
+        self.assertNotIn(HEADER, headers[-1])
+        self.assertEqual(headers[-1]["x-opencode-session"], "go")
+
+    def test_cli_session_option_preserves_explicit_value(self):
+        from aicore.cli import main
+        with patch("aicore.cli.Service") as service, patch("aicore.cli.Settings.from_env"), patch("sys.stdout", io.StringIO()):
+            service.return_value.chat.chat.return_value = {"choices": []}
+            self.assertEqual(main(["chat", "--provider", "command-code", "--model", RAW["model"],
+                                   "--prompt", "synthetic", "--session-id", "cli-session"]), 0)
+            self.assertEqual(service.return_value.chat.chat.call_args.args[0]["session_id"], "cli-session")
+
+
+    def test_generated_core_examples_require_a_conversation_id(self):
+        for language in ("curl", "python", "typescript", "swift", "kotlin"):
+            code = generate_setup("command-code", language=language)["code"]
+            self.assertIn("COMMAND_CODE_SESSION_ID", code, language)
+            if language == "python":
+                compile(code, "<generated>", "exec")

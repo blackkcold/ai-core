@@ -115,6 +115,28 @@ def generate_setup(provider_id: str, *, language="python", model="REPLACE_WITH_M
         note = ("Uses the AI Core gateway and official Antigravity CLI sign-in. "
                 "This subscription/account route is separate from the Gemini API and GEMINI_API_KEY. "
                 "Set AI_CORE_LLM_DAILY_LIMIT explicitly before billable requests.")
+    if p.id == "command-code":
+        if mode == "core":
+            # Propagate one caller-chosen ID from the environment rather than
+            # silently generating a different ID on every generated invocation.
+            if language == "curl":
+                code = code.replace("--data ", '-H "CommandCode-Session-Id: ${COMMAND_CODE_SESSION_ID:?set a conversation UUID}" --data ', 1)
+            elif language == "python":
+                code = code.replace("request = urllib.request.Request", "payload['session_id'] = os.environ['COMMAND_CODE_SESSION_ID']\nrequest = urllib.request.Request", 1)
+            elif language == "typescript":
+                code = ("const sessionId = process.env.COMMAND_CODE_SESSION_ID;\n"
+                        "if (!sessionId) throw new Error('Set COMMAND_CODE_SESSION_ID');\n" +
+                        code.replace("'Content-Type': 'application/json',", "'Content-Type': 'application/json', 'CommandCode-Session-Id': sessionId,", 1))
+            elif language == "swift":
+                code = code.replace('    request.httpMethod = "POST"\n',
+                    '    guard let sessionID = env["COMMAND_CODE_SESSION_ID"], !sessionID.isEmpty else { throw URLError(.badURL) }\n'
+                    '    request.setValue(sessionID, forHTTPHeaderField: "CommandCode-Session-Id")\n'
+                    '    request.httpMethod = "POST"\n', 1)
+            elif language == "kotlin":
+                code = code.replace('messages = JSONArray()', 'sessionId = requireNotNull(System.getenv("COMMAND_CODE_SESSION_ID")), messages = JSONArray()', 1)
+        note += (" Enable AI_CORE_ENABLE_COMMAND_CODE and a positive AI_CORE_LLM_DAILY_LIMIT "
+                 "for the gateway. Set COMMAND_CODE_SESSION_ID to a new opaque value for each "
+                 "conversation and reuse it for subsequent requests.")
     return {"provider": p.id, "language": language, "mode": mode,
             "protocol": p.protocol, "base_url": p.base_url, "models_url": p.models_url,
             "key_env": p.key_env, "docs": p.docs, "pricing": p.pricing,

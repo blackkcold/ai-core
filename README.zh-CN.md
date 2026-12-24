@@ -17,6 +17,8 @@
 - REST、MCP、安全网页读取、身份认证、缓存与用量管理
 - Python、TypeScript、Swift、Kotlin 客户端
 - Ollama / LM Studio 本地免费模型优先；可选 OpenRouter 免费模型路由
+- 可内嵌 Python `Core`，无需独立 HTTP 服务即可对话、流式输出和发现模型
+- 可选 Command Code Chat Completions，会话级 Session ID；可选 Ed25519 签名模型目录在线更新
 - 可选 `agy` 接入官方 Antigravity CLI Gemini 模型，与 `GEMINI_API_KEY` API Provider 分开
 
 ## 安装
