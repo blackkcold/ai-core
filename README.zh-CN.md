@@ -3,11 +3,11 @@
 [![Version](https://img.shields.io/github/v/release/blackkcold/ai-core?label=version)](https://github.com/blackkcold/ai-core/releases/latest)
 [![CI](https://github.com/blackkcold/ai-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/blackkcold/ai-core/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
-[![MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-green)](LICENSE)
 
 [English](README.md) · **简体中文**
 
-基于 MIT 协议的轻量级、跨应用 AI 模型与网络搜索统一接入核心。
+基于 MITNC-1.0 许可的轻量级、跨应用 AI 模型与网络搜索统一接入核心。
 
 ## 核心能力
 
@@ -70,6 +70,6 @@ docker compose --profile local-llm up -d --build
 
 [Provider 指南](docs/PROVIDERS.zh-CN.md) · [Antigravity Gemini](docs/AGY_GEMINI.md) · [集成部署](docs/INTEGRATION.md) · [兼容性](docs/COMPATIBILITY.md) · [维护指南](docs/MAINTENANCE.md) · [安全说明](docs/SECURITY.md)
 
-## 开源协议
+## 许可证
 
-[MIT](LICENSE)
+本仓库原创项目内容采用 [MITNC-1.0](LICENSE)（`LicenseRef-MITNC-1.0`），属于源码可用（source-available），并非 OSI 认可的开源许可。历史版本保留其原有许可；第三方组件和独立授权材料继续适用其原许可。

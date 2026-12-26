@@ -3,11 +3,11 @@
 [![Version](https://img.shields.io/github/v/release/blackkcold/ai-core?label=version)](https://github.com/blackkcold/ai-core/releases/latest)
 [![CI](https://github.com/blackkcold/ai-core/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/blackkcold/ai-core/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-blue)
-[![MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-green)](LICENSE)
 
 **English** · [简体中文](README.zh-CN.md)
 
-A lightweight, MIT-licensed AI integration core for multiple applications.
+A lightweight, source-available AI integration core for multiple applications.
 
 ## Features
 
@@ -72,4 +72,4 @@ Configure search keys and paid budgets explicitly in the environment. Docker doe
 
 ## License
 
-[MIT](LICENSE)
+The repository's original project material is available under [MITNC-1.0](LICENSE) (`LicenseRef-MITNC-1.0`), a source-available license, not OSI-approved open source. Earlier releases retain their original licenses; third-party components and independently licensed material retain their own terms.
