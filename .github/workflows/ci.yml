@@ -172,3 +172,36 @@ jobs:
             --title "AI Core v$version" \
             --notes-file RELEASE_NOTES.md \
             --latest
+
+  consumer-comparison:
+    if: github.event_name == 'pull_request' && github.event.number == 8
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ai-core
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: blackkcold/news-bar
+          ref: 5bf7a2b4c096b43cc3e8044727ada2ff59901034
+          path: consumer
+          persist-credentials: false
+      - name: Compare pinned and local packages in separate temporary copies
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset NEWSBAR_AI_CORE_PATH NEWSBAR_AI_CORE_LEGACY
+          swift --version
+          for mode in pinned candidate; do
+            work="$(mktemp -d "$RUNNER_TEMP/$mode.XXXXXX")"
+            git -C consumer archive HEAD | tar -xf - -C "$work"
+            if [[ "$mode" == candidate ]]; then
+              export NEWSBAR_AI_CORE_PATH="$GITHUB_WORKSPACE/ai-core"
+            fi
+            echo "Testing $mode"
+            swift test --package-path "$work" --scratch-path "$work/.build-$mode" --filter ReaderSearchHarnessAdapterTests 2>&1 | tee "$RUNNER_TEMP/$mode.log"
+            grep -E 'Executed [1-9][0-9]* tests?, with 0 failures' "$RUNNER_TEMP/$mode.log"
+          done
+          git -C consumer diff --exit-code
