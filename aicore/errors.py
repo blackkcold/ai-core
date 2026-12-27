@@ -43,3 +43,13 @@ class InvalidRequest(CoreError):
 class UnsafeURL(CoreError):
     status = 422
     code = "unsafe_url"
+
+
+class SearchCancelled(CoreError):
+    status = 409
+    code = "search_cancelled"
+
+
+class SearchTimeout(CoreError):
+    status = 504
+    code = "search_timeout"

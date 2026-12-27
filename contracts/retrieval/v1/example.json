@@ -1,0 +1,55 @@
+{
+  "request": {
+    "query": "demo",
+    "provider": "wikipedia"
+  },
+  "events": [
+    {
+      "version": 1,
+      "seq": 0,
+      "kind": "started"
+    },
+    {
+      "version": 1,
+      "seq": 1,
+      "kind": "provider",
+      "provider": "wikipedia",
+      "status": "success"
+    },
+    {
+      "version": 1,
+      "seq": 2,
+      "kind": "result",
+      "result": {
+        "query": "demo",
+        "hits": [
+          {
+            "url": "https://en.wikipedia.org/?curid=42",
+            "title": "Synthetic record",
+            "snippet": "Fixture only",
+            "published_at": null,
+            "provider": "wikipedia",
+            "rank": 1,
+            "inline_content": null,
+            "evidence_id": "90269f3cfc3e0eac2d17624bb8d559ec25bfce6d3fa7d54ad23d5f1f4143298b",
+            "sources": [
+              {
+                "provider": "wikipedia",
+                "rank": 1,
+                "url": "https://en.wikipedia.org/?curid=42"
+              }
+            ]
+          }
+        ],
+        "providers": [
+          "wikipedia"
+        ],
+        "attempts": 1,
+        "cached": false,
+        "failures": [],
+        "warnings": [],
+        "date_filter_note": null
+      }
+    }
+  ]
+}

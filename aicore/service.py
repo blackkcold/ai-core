@@ -224,6 +224,9 @@ class Service:
                     body = self._body()
                     if path == "/v1/tools/web_search":
                         result = service.search.search(body, tenant)
+                    elif path == "/v1/tools/web_search/events":
+                        self._stream(service.search.events(body, tenant))
+                        return
                     elif path == "/v1/tools/web_fetch":
                         if not isinstance(body.get("url"), str):
                             raise InvalidRequest("url must be a string")
@@ -241,7 +244,7 @@ class Service:
                                     body["session_id"] = values[0]
                                     break
                         if body.get("stream") is True:
-                            self._stream(body, tenant)
+                            self._stream(service.chat.stream(body, tenant=tenant))
                             return
                         result = service.chat.chat(body, tenant=tenant)
                     elif path.startswith("/v1/connections/") and path.endswith("/test"):
@@ -259,8 +262,7 @@ class Service:
                 except Exception as exc:
                     self._error(exc)
 
-            def _stream(self, body, tenant):
-                iterator = service.chat.stream(body, tenant=tenant)
+            def _stream(self, iterator):
                 try:
                     first = next(iterator)  # validates auth and upstream before 200
                 except StopIteration:
@@ -288,6 +290,10 @@ class Service:
                         send({"error": {"code": exc.code, "message": str(exc)}})
                     except OSError:
                         pass
+                except Exception:
+                    # Headers have already been sent. Never append a second HTTP
+                    # response or expose internal details on a broken stream.
+                    self.close_connection = True
                 finally:
                     iterator.close()
                     self.close_connection = True

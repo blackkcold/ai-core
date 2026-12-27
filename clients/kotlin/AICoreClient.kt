@@ -91,16 +91,23 @@ class AICoreClient(
     fun streamChat(provider: String, model: String, messages: JSONArray,
                    onEvent: (JSONObject) -> Unit, reasoningEffort: String? = null,
                    sessionId: String? = null, region: String? = null) {
-        val conn = connection("/v1/chat/completions", streaming = true)
+        val payload = JSONObject().put("provider", provider).put("model", model)
+            .put("messages", messages).put("stream", true)
+        reasoningEffort?.let { payload.put("reasoning_effort", it) }
+        sessionId?.let { payload.put("session_id", it) }
+        region?.let { payload.put("region", it) }
+        stream("/v1/chat/completions", payload, onEvent)
+    }
+
+    fun streamSearch(request: JSONObject, onEvent: (JSONObject) -> Unit) =
+        stream("/v1/tools/web_search/events", request, onEvent)
+
+    private fun stream(path: String, payload: JSONObject, onEvent: (JSONObject) -> Unit) {
+        val conn = connection(path, streaming = true)
         try {
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json")
-            val payload = JSONObject().put("provider", provider).put("model", model)
-                .put("messages", messages).put("stream", true)
-            reasoningEffort?.let { payload.put("reasoning_effort", it) }
-            sessionId?.let { payload.put("session_id", it) }
-            region?.let { payload.put("region", it) }
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
             if (conn.responseCode !in 200..299) error("AI Core stream HTTP " + conn.responseCode)
             val parts = mutableListOf<String>()

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from threading import Event
 from uuid import uuid4
 
 from .llm import ChatGateway
+from .search import SearchRouter
 from .settings import Settings
 from .store import Store
 from .transport import Transport
@@ -28,12 +30,22 @@ class Core:
         settings = settings if settings is not None else Settings()
         self._owns_store = store is None
         self._store = store if store is not None else Store(settings.state_db)
+        self._search = SearchRouter(settings, self._store, transport)
         self._gateway = ChatGateway(
             self._store, transport, timeout=max(settings.timeout_seconds, 60),
             daily_limit=settings.llm_daily_limit,
             free_cloud_daily_limit=settings.free_cloud_daily_limit,
             command_code_enabled=settings.command_code_enabled,
         )
+
+    def search(self, request: dict, *, tenant: str = "local") -> dict:
+        """Run the same budgeted retrieval as web_search."""
+        return self._search.search(request, tenant)
+
+    def search_events(self, request: dict, *, tenant: str = "local",
+                      cancel: Event | None = None) -> Iterator[dict]:
+        """Consume through result/error, or close early to stop dispatching."""
+        return self._search.events(request, tenant, cancel=cancel)
 
     def chat(self, request: dict) -> dict:
         """Return one normalized completion. Returned tool calls are inert."""

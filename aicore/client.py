@@ -16,11 +16,11 @@ class AICoreClient:
         self.project = project
         self.timeout = timeout
 
-    def _send(self, path: str, data: dict | None = None):
+    def _open(self, path: str, data: dict | None = None, *, accept="application/json"):
         if not path.startswith("/v1/"):
             raise ValueError("only versioned /v1 routes are allowed")
         url = self.base_url + path
-        headers = {"Accept": "application/json"}
+        headers = {"Accept": accept}
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
         if self.project:
@@ -30,12 +30,27 @@ class AICoreClient:
         request = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
                                          headers=headers, method="POST" if data is not None else "GET")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return json.load(response)
+            return urllib.request.urlopen(request, timeout=self.timeout)
         except urllib.error.HTTPError as exc:
             status = exc.code
             exc.close()
             raise RuntimeError("AI Core returned HTTP " + str(status)) from None
+
+    def _send(self, path: str, data: dict | None = None):
+        with self._open(path, data) as response:
+            return json.load(response)
+
+    def search_events(self, request: dict):
+        """Read the gateway's single-line JSON event frames."""
+        with self._open("/v1/tools/web_search/events", request,
+                        accept="text/event-stream") as response:
+            for line in response:
+                if line.startswith(b"data:"):
+                    data = line[5:].strip()
+                    if data == b"[DONE]":
+                        return
+                    yield json.loads(data)
+            raise RuntimeError("incomplete search stream")
 
     def providers(self):
         return self._send("/v1/providers")
@@ -63,8 +78,8 @@ class AICoreClient:
 
     def search(self, query: str, *, limit: int = 6, provider: str | None = None,
                mode="free-first", category: str = "general", language: str | None = None,
-               recency: str | None = None):
-        body = {"query": query, "limit": limit, "mode": mode, "category": category}
+               recency: str | None = None, max_attempts: int = 3):
+        body = {"query": query, "max_attempts": max_attempts, "limit": limit, "mode": mode, "category": category}
         if language:
             body["language"] = language
         if recency:

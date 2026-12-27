@@ -111,7 +111,26 @@ public struct AICoreClient {
                            reasoningEffort: String? = nil,
                            sessionID: String? = nil, region: String? = nil,
                            onEvent: @escaping (Data) -> Void) async throws {
-        let url = baseURL.appendingPathComponent("v1/chat/completions")
+        var body: [String: Any] = [
+            "provider": provider, "model": model,
+            "messages": messages, "stream": true
+        ]
+        if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }
+        if let sessionID { body["session_id"] = sessionID }
+        if let region { body["region"] = region }
+        try await stream("v1/chat/completions", body: body, onEvent: onEvent)
+    }
+
+    @available(macOS 12.0, iOS 15.0, *)
+    public func streamSearch(_ request: [String: Any],
+                             onEvent: @escaping (Data) -> Void) async throws {
+        try await stream("v1/tools/web_search/events", body: request, onEvent: onEvent)
+    }
+
+    @available(macOS 12.0, iOS 15.0, *)
+    private func stream(_ path: String, body: [String: Any],
+                        onEvent: @escaping (Data) -> Void) async throws {
+        let url = baseURL.appendingPathComponent(path)
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -122,13 +141,6 @@ public struct AICoreClient {
         if let project {
             req.setValue(project, forHTTPHeaderField: "X-AI-Core-Project")
         }
-        var body: [String: Any] = [
-            "provider": provider, "model": model,
-            "messages": messages, "stream": true
-        ]
-        if let reasoningEffort { body["reasoning_effort"] = reasoningEffort }
-        if let sessionID { body["session_id"] = sessionID }
-        if let region { body["region"] = region }
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
         guard let http = response as? HTTPURLResponse,

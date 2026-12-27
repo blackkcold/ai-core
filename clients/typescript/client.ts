@@ -29,6 +29,7 @@ export type ChatRequest = {
 };
 
 export type SearchOptions = {
+  max_attempts?: number;
   limit?: number;
   provider?: string;
   mode?: "free-first" | "deep";
@@ -113,10 +114,18 @@ export class AICoreClient {
 
   /** SSE messages are normalized OpenAI-compatible chunks, not raw vendor SSE. */
   async *streamChat(body: ChatRequest, signal?: AbortSignal): AsyncGenerator<any, void, unknown> {
-    const response = await this.fetchImpl(this.baseUrl + "/v1/chat/completions", {
+    yield* this.stream("/v1/chat/completions", {...body, stream: true}, signal);
+  }
+
+  async *streamSearch(query: string, options: SearchOptions = {}, signal?: AbortSignal) {
+    yield* this.stream("/v1/tools/web_search/events", {query, ...options}, signal);
+  }
+
+  private async *stream(path: string, body: unknown, signal?: AbortSignal) {
+    const response = await this.fetchImpl(this.baseUrl + path, {
       method: "POST",
       headers: this.headers(),
-      body: JSON.stringify({...body, stream: true}),
+      body: JSON.stringify(body),
       signal,
     });
     if (!response.ok || !response.body) throw new Error("AI Core stream HTTP " + response.status);
@@ -127,7 +136,7 @@ export class AICoreClient {
       while (true) {
         const {value, done} = await reader.read();
         if (done) break;
-        buffer += decoder.decode(value, {stream: true}).replace(/\r\n/g, "\n");
+        buffer = (buffer + decoder.decode(value, {stream: true})).replace(/\r\n/g, "\n");
         while (true) {
           const cut = buffer.indexOf("\n\n");
           if (cut < 0) break;
