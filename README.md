@@ -50,6 +50,11 @@ Use `ai-core free-models --offline` for [access conditions and official sources]
 Run `ai-core free-models --provider openrouter --doctor` to check local credential presence
 and evidence age without submitting a prompt. Neither command verifies account eligibility.
 
+## Offline pricing
+
+Run `ai-core pricing list` to inspect reviewed rates. See [quotes and shadow events](docs/PRICING.md)
+for exact usage units and the optional OpenRouter metadata refresh. No automatic charges or live provider calls occur during quotes.
+
 ## Image generation
 
 Run `ai-core image capabilities` offline. The [image guide](docs/IMAGES.md)

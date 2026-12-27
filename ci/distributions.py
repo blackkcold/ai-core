@@ -96,6 +96,25 @@ def smoke(folder, ver):
                                              cwd=root, env=env)
             if not json.loads(result)["providers"]:
                 raise ValueError("Empty installed provider registry")
+            cli = scripts / ("ai-core" + suffix)
+            book = json.loads(subprocess.check_output([cli, "pricing", "list"], cwd=root, env=env))
+            route = book["rows"][0]
+            args = [cli, "pricing", "quote", "--provider", route["provider"], "--model", route["model"],
+                    "--tier", route["tier"], "--input", "1000", "--output", "100",
+                    "--cache-read", "100", "--cache-write", "0"]
+            quoted = subprocess.run(args, cwd=root, env=env, capture_output=True)
+            value = json.loads(quoted.stdout)
+            if route["effective_from"] <= value["as_of"] < route["expires"]:
+                if quoted.returncode or value["status"] != "estimate" or value["authoritative"]:
+                    raise ValueError("Installed quote failed")
+            elif quoted.returncode != 2 or value["amount"] is not None:
+                raise ValueError("Out-of-window quote accepted")
+            ledger = root / "empty.db"
+            usage = subprocess.check_output([cli, "billing", "usage", "--tenant", "fixture"], cwd=root,
+                                            env={**env, "AI_CORE_STATE_DB": str(ledger)})
+            if json.loads(usage)["latest_100"] or ledger.exists():
+                raise ValueError("Unexpected shadow data or write")
+            print("Installed offline pricing and billing passed", flush=True)
             report = json.loads(subprocess.check_output(
                 [scripts / ("ai-core" + suffix), "free-models", "--provider", "openrouter", "--doctor"],
                 cwd=root, env={**env, "OPENROUTER_API_KEY": "", "AI_CORE_PORT": "invalid"}))
