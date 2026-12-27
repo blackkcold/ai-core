@@ -43,8 +43,11 @@ def run(op, *args, code=0):
 
 
 def check_capsules(server):
-    # Both examples use a fresh working directory and only the installed wheel.
-    for kind in ("cli", "embedded"):
+    # The optional example path opts the standalone lab into the Node check.
+    kinds = ["cli", "embedded"]
+    if len(sys.argv) == 3:
+        kinds.append("node")
+    for kind in kinds:
         with tempfile.TemporaryDirectory() as root:
             start = perf_counter()
             previous = server.calls, server.lookups
@@ -57,7 +60,7 @@ def check_capsules(server):
                     raise RuntimeError(result.stderr)
                 return json.loads(result.stdout)
 
-            if kind == "cli":
+            if kind != "embedded":
                 recipe = cli("capsule", "example", "--model", "fixture:latest", "--max-output", "4")
                 Path(root, "recipe.json").write_text(json.dumps(recipe), encoding="utf-8-sig")
                 assert cli("capsule", "doctor", "recipe.json")["availability"] == "unknown"
@@ -66,9 +69,30 @@ def check_capsules(server):
                     "--ceiling", "10", "--max-output", "4")
                 args = ("capsule", "invoke", "recipe.json", "--project", "demo", "--request-id",
                         "job-1", "--prompt-stdin")
-                result = cli(*args)
-                first = perf_counter() - start
-                assert cli(*args, code=2)["receipt"]["status"] == "duplicate"
+                if kind == "node":
+                    Path(root, "example.mjs").write_bytes(Path(sys.argv[2]).read_bytes())
+                    script = """
+import {invoke} from './example.mjs';
+import {readFileSync} from 'node:fs';
+const [cli, recipe] = process.argv.slice(1);
+const value = await invoke(cli, recipe, 'demo', 'job-1', readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(value));
+"""
+
+                    def invoke():
+                        cmd = ["node", "--input-type=module", "-e", script, sys.argv[1],
+                               str(Path(root, "recipe.json"))]
+                        return json.loads(subprocess.check_output(cmd, cwd=root, env=env,
+                                                                  input=b"demo-input", timeout=20))
+
+                    result = invoke()
+                    first = perf_counter() - start
+                    duplicate = invoke()
+                else:
+                    result = cli(*args)
+                    first = perf_counter() - start
+                    duplicate = cli(*args, code=2)
+                assert duplicate["receipt"]["status"] == "duplicate"
             else:
                 script = """
 from aicore import capsule
