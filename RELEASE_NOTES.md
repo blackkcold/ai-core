@@ -1,23 +1,24 @@
-# AI Core v1.9.0 — Offline quotes and shadow usage
+# AI Core v1.10.0 — OpenRouter shadow usage
 
-## Install and inspect
+## Install and inspect locally
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.9.0/blackkcold_ai_core-1.9.0-py3-none-any.whl
-ai-core pricing list
-ai-core billing usage --tenant demo
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.10.0/blackkcold_ai_core-1.10.0-py3-none-any.whl
+ai-core billing usage --tenant local
 ```
 
-## Scope
+## Optional observation
 
-- [PriceBook and shadow usage](https://github.com/blackkcold/ai-core/blob/v1.9.0/docs/PRICING.md) support offline quotes for selected global USD text tiers of gpt-6.2-sol and deepseek-flash. Missing or expired rates remain unknown.
-- Trusted Python integrations can explicitly record idempotent project events with frozen rates and separate provider-reported amounts. Existing requests are not captured automatically. No balances, payments, historical backfill or invoice reconciliation.
-- Operators can explicitly refresh OpenRouter text model candidates. A shared local database limits discovery to one attempt per 24 hours with backoff. Candidate data cannot change routing or billing.
+[Enable capture](https://github.com/blackkcold/ai-core/blob/v1.10.0/docs/PRICING.md#openrouter-observation) with AI_CORE_CAPTURE_OPENROUTER_USAGE=1 before starting the gateway or CLI. It is off by default. Only an already authorized OpenRouter chat can create an observation. Normal provider charges may still apply to those requests.
+
+- Read token details and decimal costs from the existing JSON or final stream response. No additional HTTP requests.
+- Keep router credits, BYOK and upstream amounts separate. Never infer USD invoices or alter dispatch limits.
+- Incomplete or ambiguous streams remain unresolved. No prompts, keys or response bodies enter the shadow ledger.
 
 ## Compatibility
 
-Existing dispatch budgets, SDKs, HTTP and MCP remain unchanged. Offline tests use synthetic usage and metadata. No live inference, entitlement or invoice verification.
+The optional local outcome is additive. Existing chat responses, project isolation and usage counters remain unchanged. Unset the flag and restart to disable. Tests use synthetic provider responses without real accounts, live costs or invoice verification.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.9.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.9.0/LICENSE). Prior releases and third-party material retain their original terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.10.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.10.0/LICENSE). Prior releases and third-party material retain their original terms.

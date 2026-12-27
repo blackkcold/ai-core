@@ -61,7 +61,8 @@ class Transport:
             raise ProviderUnavailable("upstream connection failed") from None
 
     def request_json(self, method: str, url: str, *, headers: dict | None = None,
-                     body: dict | None = None, timeout: int = 20, max_bytes: int = MAX_RESPONSE_BYTES) -> dict:
+                     body: dict | None = None, timeout: int = 20, max_bytes: int = MAX_RESPONSE_BYTES,
+                     observe_json=None) -> dict:
         with self.open(method, url, headers=headers, body=body, timeout=timeout) as response:
             if not 1 <= max_bytes <= 24_000_000:
                 raise InvalidRequest("invalid upstream response size budget")
@@ -82,4 +83,6 @@ class Transport:
                 raise ProviderUnavailable("upstream returned invalid JSON") from None
             if not isinstance(result, dict):
                 raise ProviderUnavailable("upstream returned non-object JSON")
+            if observe_json is not None:
+                observe_json(payload)
             return result

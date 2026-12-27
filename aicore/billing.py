@@ -60,6 +60,12 @@ class ShadowLedger:
                 result = {"status": "unknown", "reason": status, "amount": None}
             outcome = {"terminal": status, "usage": usage, "estimate": result,
                        "provider_reported_usd": reported_usd, "authoritative": False}
+            return self._commit(tenant, event, outcome)
+
+    def _commit(self, tenant, event, outcome):
+        """First terminal outcome wins across connections, including adapter observations."""
+        _ids(tenant, event)
+        with self.store.lock:
             encoded = json.dumps(outcome, sort_keys=True)
             self.store.db.execute("UPDATE shadow_events SET outcome=? WHERE tenant=? AND event=? "
                                   "AND outcome IS NULL", (encoded, tenant, event))

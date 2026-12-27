@@ -1,6 +1,10 @@
 """Executed by the installed, isolated interpreter outside the source tree."""
 from importlib.metadata import distribution
 from pathlib import Path
+import io
+import json
+import os
+from unittest.mock import patch
 import sys
 
 import aicore
@@ -36,6 +40,23 @@ if __name__ == "__main__":
         assert not read_usage(path, "other")
     finally:
         store.close()
+    from aicore.cli import main
+    from aicore.transport import Transport
+    raw = (Path(__file__).resolve().parents[1] / "contracts/billing/v1/openrouter.json").read_bytes()
+    wire = io.BytesIO(raw)
+    wire.headers = {}
+    with patch.dict(os.environ, AI_CORE_CAPTURE_OPENROUTER_USAGE="1", OPENROUTER_API_KEY="fixture",
+                    AI_CORE_STATE_DB=str(path)), patch.object(Transport, "open", return_value=wire) as calls:
+        with patch("sys.stdout", io.StringIO()) as output:
+            assert main(["chat", "--provider", "openrouter", "--model", "openrouter/free",
+                         "--prompt", "fixture"]) == 0
+            assert "cost" not in json.loads(output.getvalue())["usage"]
+        with patch("sys.stdout", io.StringIO()) as output:
+            assert main(["billing", "usage", "--tenant", "local"]) == 0
+            outcome = json.loads(output.getvalue())["latest_100"][0]["outcome"]
+            assert outcome["openrouter"]["router_credits"] == "0.000123456789012345678901"
+        assert calls.call_count == 1
+    print("Installed OpenRouter shadow capture passed with one synthetic request", flush=True)
     with aicore.Core(aicore.Settings(state_db=":memory:"), transport=Offline()) as core:
         request = {"provider": "wikipedia", "query": "offline"}
         assert list(core.search_events(request))[-1]["result"]["hits"][0]["title"] == "Offline"
