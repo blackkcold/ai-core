@@ -9,18 +9,21 @@ class ImpactTests(unittest.TestCase):
     def test_dependencies(self):
         for paths, expected in [
             (["README.zh-CN.md", "docs/SECURITY.md", "LICENSE"], set()),
-            (["aicore/runtime.py", "tests/test_search.py"], {"container"}),
+            (["aicore/runtime.py", "tests/test_search.py"], {"container", "package", "windows"}),
             (["compose.yml"], {"container"}),
+            (["ci/distributions.py"], {"package", "windows"}),
+            (["tests/test_distributions.py"], {"package", "windows"}),
+            (["clients/typescript/client.ts"], {"typescript"}),
             (["contracts/search/v2/cases.jsonl"], ALL),
             (["aicore/openapi.py"], ALL), (["aicore/search_evidence.py"], ALL),
             (["Package.swift", "clients/swift/SearchHarness/Runner.swift"], {"swift"}),
             (["clients/kotlin/AICoreClient.kt"], {"kotlin"}),
-            (["clients/typescript/client.ts", "aicore/store.py"], {"typescript", "container"}),
+            (["clients/typescript/client.ts", "aicore/store.py"], {"typescript", "container", "package", "windows"}),
             ([".github/workflows/ci.yml"], ALL), (["ci/impact.py"], ALL),
-            (["pyproject.toml"], {"container"}),
+            (["pyproject.toml"], {"container", "package", "windows"}),
             # MITNC migration #7 included Python package metadata and badge tests.
             (["LICENSE", "README.md", "README.zh-CN.md", "pyproject.toml",
-              "tests/test_release_contract.py"], {"container"}),
+              "tests/test_release_contract.py"], {"container", "package", "windows"}),
             (["unknown"], ALL), ([], ALL),
         ]:
             with self.subTest(paths=paths):
@@ -58,7 +61,7 @@ class ImpactTests(unittest.TestCase):
         from pathlib import Path
 
         jobs = select("push", "abc", "def", "chore(release): v2.0.0")
-        self.assertEqual(jobs, {"container", "typescript", "swift", "kotlin"})
+        self.assertEqual(jobs, {"container", "typescript", "swift", "kotlin", "package", "windows"})
         diff.assert_not_called()
         plan = {job: "true" for job in jobs}
         passed = {job: "success" for job in jobs}
@@ -70,7 +73,7 @@ class ImpactTests(unittest.TestCase):
 
         workflow = Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml"
         release = workflow.read_text().split("\n  release:\n", 1)[1]
-        self.assertIn("needs: [gate, quality, typescript, swift, kotlin, container]", release)
+        self.assertIn("needs: [gate, quality, typescript, swift, kotlin, container, package, windows]", release)
         condition = release.split("if: >-", 1)[1].split("permissions:", 1)[0]
         self.assertIn("github.event_name == 'push'", condition)
         self.assertIn("github.ref == 'refs/heads/main'", condition)

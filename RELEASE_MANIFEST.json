@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -53,7 +53,8 @@
     "Ed25519 signed catalog rollback and concurrent refresh fixtures",
     "Legacy HTTP and MCP stdio search with mock upstream",
     "Python and TypeScript retrieval v1 replay",
-    "CI path selection and release gate regression tests"
+    "CI path selection and release gate regression tests",
+    "Linux and Windows offline installation from sdist and wheel, CLI, MCP and embedded search"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -89,5 +90,11 @@
     "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519",
     "Retrieval v1 events are independent of Swift H1/H2 fixtures. Evidence IDs identify selected records without verifying publisher claims."
   ],
-  "license": "LicenseRef-MITNC-1.0"
+  "license": "LicenseRef-MITNC-1.0",
+  "release_files": [
+    "wheel",
+    "sdist",
+    "BUILD.json",
+    "SHA256SUMS"
+  ]
 }

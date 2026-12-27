@@ -3,7 +3,8 @@ import os
 import subprocess
 
 SDK = {"swift", "typescript", "kotlin"}
-ALL = SDK | {"container"}
+PACKAGE = {"package", "windows"}
+ALL = SDK | PACKAGE | {"container"}
 SHARED = {
     "aicore/openapi.py", "aicore/service.py", "aicore/mcp.py",
     "aicore/generator.py", "aicore/errors.py", "aicore/search.py",
@@ -20,14 +21,18 @@ def classify(paths, *, full=False):
         if path.startswith("docs/") or ("/" not in path and (
                 path.endswith(".md") or path in {"LICENSE", "NOTICE", "LICENSE.txt"})):
             continue
+        if path in {"ci/distributions.py", "ci/installed_smoke.py", "tests/test_distributions.py"}:
+            jobs.update(PACKAGE)
+            continue
         if path in SHARED or path.startswith(("contracts/", "ci/", ".github/")):
             return ALL
         if path in {"Package.swift", "Package.resolved"}:
             jobs.add("swift")
         elif path.startswith(tuple(f"clients/{sdk}/" for sdk in SDK)):
             jobs.add(path.split("/")[1])
-        elif path.startswith("aicore/") or path in {
-                "pyproject.toml", "Dockerfile", "compose.yml", ".env.example", ".dockerignore"}:
+        elif path.startswith("aicore/") or path in {"pyproject.toml", "MANIFEST.in"}:
+            jobs.update(PACKAGE | {"container"})
+        elif path in {"Dockerfile", "compose.yml", ".env.example", ".dockerignore"}:
             jobs.add("container")
         elif not path.startswith(("tests/", "examples/")):
             return ALL  # Unknown build inputs.
