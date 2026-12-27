@@ -52,6 +52,9 @@ and evidence age without submitting a prompt. Neither command verifies account e
 
 ## Offline pricing
 
+Run `ai-core pricing catalog` for [selected price candidates](docs/PRICING.md#candidate-review) with sources and review dates. This offline view never selects a model.
+
+
 Run `ai-core pricing list` to inspect reviewed rates. See [quotes and shadow events](docs/PRICING.md)
 for exact usage units and the optional OpenRouter metadata refresh. No automatic charges or live provider calls occur during quotes.
 

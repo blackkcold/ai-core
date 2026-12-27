@@ -97,6 +97,10 @@ def smoke(folder, ver):
             if not json.loads(result)["providers"]:
                 raise ValueError("Empty installed provider registry")
             cli = scripts / ("ai-core" + suffix)
+            catalog = json.loads(subprocess.check_output([cli, "pricing", "catalog"], cwd=root, env=env))
+            if not catalog["candidate_only"] or catalog["requests"] or len(catalog["rows"]) < 6:
+                raise ValueError("Missing offline price candidates")
+            print("Installed candidate catalog passed", flush=True)
             book = json.loads(subprocess.check_output([cli, "pricing", "list"], cwd=root, env=env))
             route = book["rows"][0]
             args = [cli, "pricing", "quote", "--provider", route["provider"], "--model", route["model"],

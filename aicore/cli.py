@@ -21,6 +21,7 @@ def parser():
     price = pricing.add_subparsers(dest="operation", required=True)
     price.add_parser("list", help="Reviewed rates, including expired entries")
     price.add_parser("refresh", help="Attempt one public OpenRouter text metadata GET if due")
+    price.add_parser("catalog", help="Inspect selected offline price candidates")
     price.add_parser("candidates", help="Show unreviewed local observations")
     quote = price.add_parser("quote", help="Estimate a fully specified usage breakdown")
     for field in ("provider", "model", "tier"):
@@ -102,6 +103,9 @@ def _pricing(args):
     from .price_discovery import candidates, refresh
     from .store import Store
 
+    if args.operation == "catalog":
+        from .price_candidates import catalog
+        return catalog()
     if args.operation == "list":
         return {**pricebook(), "units_per_rate": UNITS, "authoritative": False,
                 "as_of": datetime.now(timezone.utc).date().isoformat()}

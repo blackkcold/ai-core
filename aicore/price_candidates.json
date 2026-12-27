@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "coverage": "selected",
+  "capability": "chat",
+  "unit": "USD per million text tokens",
+  "rows": [
+    {
+      "provider": "openai",
+      "model": "gpt-6.1-terra",
+      "scope": "standard, up to 272000 input tokens including cache, uncached input rate",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "checked": "2026-12-27",
+      "effective": null,
+      "input": "1",
+      "output": "5"
+    },
+    {
+      "provider": "deepseek",
+      "model": "deepseek-v4-pro",
+      "scope": "peak only, cache miss, excludes Chinese public holidays",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "checked": "2026-12-27",
+      "effective": null,
+      "input": "1.32",
+      "output": "3.96"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-2.5-flash-lite",
+      "scope": "standard paid tier, output includes thinking",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checked": "2026-12-27",
+      "effective": null,
+      "input": "0.10",
+      "output": "0.40"
+    },
+    {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4-pro",
+      "scope": "router listing only",
+      "source": "https://openrouter.ai/api/v1/models",
+      "checked": "2026-12-27",
+      "effective": null,
+      "input": "0.89",
+      "output": "1.5069"
+    },
+    {
+      "provider": "openrouter",
+      "model": "openai/gpt-4o-mini",
+      "scope": "router listing only",
+      "source": "https://openrouter.ai/api/v1/models",
+      "checked": "2026-12-27",
+      "effective": null,
+      "input": "0.15",
+      "output": "0.6"
+    },
+    {
+      "provider": "openrouter",
+      "model": "openrouter/auto",
+      "scope": "dynamic router, unknown",
+      "source": "https://openrouter.ai/api/v1/models",
+      "checked": "2026-12-27",
+      "effective": null,
+      "input": null,
+      "output": null
+    }
+  ]
+}
