@@ -38,7 +38,8 @@ class ReleaseContractTests(unittest.TestCase):
         for name in ["README.md", "README.zh-CN.md"]:
             content = (ROOT / name).read_text()
             self.assertIn("github/v/release/blackkcold/ai-core", content)
-            self.assertIn("License-MIT", content)
+            self.assertIn("License-MITNC--1.0", content)
+            self.assertIn("LicenseRef-MITNC-1.0", content)
             self.assertIn("docker compose", content)
             self.assertIn("local-llm", content)
             self.assertNotIn("## Changelog", content)
