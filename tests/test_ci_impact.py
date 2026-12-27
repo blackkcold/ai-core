@@ -52,3 +52,26 @@ class ImpactTests(unittest.TestCase):
         verify(plan, dict(results, swift="success"))
         with self.assertRaises(SystemExit):
             verify({}, results)
+
+    @patch("ci.impact.subprocess.check_output", return_value=b"README.md\0")
+    def test_release_requires_full_quality_even_for_docs(self, diff):
+        from pathlib import Path
+
+        jobs = select("push", "abc", "def", "chore(release): v2.0.0")
+        self.assertEqual(jobs, {"container", "typescript", "swift", "kotlin"})
+        diff.assert_not_called()
+        plan = {job: "true" for job in jobs}
+        passed = {job: "success" for job in jobs}
+        verify(plan, passed)
+        for job in jobs:
+            for status in ("failure", "cancelled", "skipped"):
+                with self.subTest(job=job, status=status), self.assertRaises(SystemExit):
+                    verify(plan, {**passed, job: status})
+
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/ci.yml"
+        release = workflow.read_text().split("\n  release:\n", 1)[1]
+        self.assertIn("needs: [gate, quality, typescript, swift, kotlin, container]", release)
+        condition = release.split("if: >-", 1)[1].split("permissions:", 1)[0]
+        self.assertIn("github.event_name == 'push'", condition)
+        self.assertIn("github.ref == 'refs/heads/main'", condition)
+        self.assertNotRegex(condition, r"(always|cancelled|failure)\(")

@@ -150,3 +150,30 @@ one caller cannot cancel another. Budget for those independent attempts.
   release. Separate device, downstream and live provider evaluation requires
   the corresponding environments and consent. Offline fixtures cannot measure
   retrieval quality, account entitlement or answer accuracy.
+
+## Compatibility evidence by layer
+
+| Check | What it actually exercises |
+| --- | --- |
+| `tests/test_search_contract.py` | C0 H1/H2 hashes, fictional cases and rejection rules in Python |
+| `tests/test_search_core.py` and `tests/test_service.py` | Runtime retrieval, SSE, terminal states and cache behavior on synthetic transports |
+| `tests/test_search_legacy.py` | The original HTTP POST and MCP stdio JSON-RPC loop with a mocked Firecrawl upstream, no event fixtures |
+| `swift test` in AI Core | SwiftPM package tests on macOS |
+| `ReaderSearchHarnessAdapterTests` in news-bar | The downstream Swift adapter compiled against a specific dependency resolution |
+
+For a baseline comparison, export AI Core b3333a95 into a fresh temporary
+directory, copy only `tests/test_search_legacy.py` into its tests folder,
+and run `python -m unittest discover -s tests -p test_search_legacy.py -v`
+from both roots. The assertions allow additive hit fields and verify legacy
+rank, title, URL, snippet, inline content, date caveat, warning, cache,
+attempt count, and MCP text/structured response parity. Separate HTTP
+and MCP tenants must each dispatch exactly once on two identical calls.
+
+The downstream baseline at news-bar 5bf7a2b4 pins AI Core **1.3.0**
+(ecbd76c5). On macOS, use two disposable exports of that consumer commit.
+Unset both NEWSBAR_AI_CORE_LEGACY and NEWSBAR_AI_CORE_PATH for the baseline.
+For the second export only, set NEWSBAR_AI_CORE_PATH to the absolute
+candidate package root. Run `swift test --filter ReaderSearchHarnessAdapterTests`
+with a distinct `--scratch-path` for each build. Check that both runs execute
+a nonzero number of tests. Keep consumer source and committed resolution
+unchanged. This checks Swift compatibility independently of the HTTP API.
