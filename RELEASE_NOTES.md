@@ -1,24 +1,19 @@
-# AI Core v1.10.0 — OpenRouter shadow usage
+# AI Core v1.11.0 — Offline price candidates and daily review
 
 ## Install and inspect locally
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.10.0/blackkcold_ai_core-1.10.0-py3-none-any.whl
-ai-core billing usage --tenant local
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.11.0/blackkcold_ai_core-1.11.0-py3-none-any.whl
+ai-core pricing catalog
+ai-core pricing list
 ```
 
-## Optional observation
+The first command after installation displays six selected observations from OpenAI, DeepSeek, Gemini and OpenRouter. The second shows the unchanged reviewed rates used for quotes. Both run offline.
 
-[Enable capture](https://github.com/blackkcold/ai-core/blob/v1.10.0/docs/PRICING.md#openrouter-observation) with AI_CORE_CAPTURE_OPENROUTER_USAGE=1 before starting the gateway or CLI. It is off by default. Only an already authorized OpenRouter chat can create an observation. Normal provider charges may still apply to those requests.
+## Maintenance and compatibility
 
-- Read token details and decimal costs from the existing JSON or final stream response. No additional HTTP requests.
-- Keep router credits, BYOK and upstream amounts separate. Never infer USD invoices or alter dispatch limits.
-- Incomplete or ambiguous streams remain unresolved. No prompts, keys or response bodies enter the shadow ledger.
+[Daily review](https://github.com/blackkcold/ai-core/blob/v1.11.0/docs/PRICING.md#candidate-review) uses a single public OpenRouter text page when due. Direct prices remain manual. Check source dates, scope and unknowns before proposing changes. No automatic rate updates, account checks, inference, payments or routing changes. Existing caches, SDKs and shadow usage remain compatible. Reinstall v1.10.0 to roll back the CLI.
 
-## Compatibility
-
-The optional local outcome is additive. Existing chat responses, project isolation and usage counters remain unchanged. Unset the flag and restart to disable. Tests use synthetic provider responses without real accounts, live costs or invoice verification.
-
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.10.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.10.0/LICENSE). Prior releases and third-party material retain their original terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.11.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.11.0/LICENSE). Prior releases and third-party material retain their original terms.

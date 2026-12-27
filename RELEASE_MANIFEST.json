@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -44,6 +44,7 @@
     "ai-core free-models --doctor",
     "aicore.access.access_catalog",
     "ai-core pricing list",
+    "ai-core pricing catalog",
     "ai-core pricing quote",
     "ai-core pricing refresh",
     "ai-core pricing candidates",
@@ -78,6 +79,7 @@
     "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows",
     "Installed image CLI guards and synthetic dispatch on Linux and Windows",
     "Installed offline access doctor on Linux and Windows, plus independent image quota denial",
+    "Installed candidate catalog on Linux and Windows, daily review fixtures and last-good retention",
     "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI",
     "OpenRouter JSON and SSE shadow observation with synthetic usage, cancellation, isolation and installed CLI checks"
   ],

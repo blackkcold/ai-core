@@ -52,9 +52,9 @@ def _get(headers):
         return response.read(LIMIT + 1), response.headers
 
 
-def _report(state, now, status, calls):
+def _report(state, now, status, calls, scope=SCOPE):
     checked = state.get("checked")
-    return {"status": status, "requests": calls, "scope": SCOPE, "candidate_only": True,
+    return {"status": status, "requests": calls, "scope": scope, "candidate_only": True,
             "coverage": "one text page checked against total_count, other modalities excluded",
             "checked": checked, "stale": checked is None or now < checked or now - checked >= TTL,
             "next_attempt": state["next"], "digest": state.get("digest"),
@@ -62,6 +62,10 @@ def _report(state, now, status, calls):
 
 
 def refresh(store):
+    return _refresh(store, SCOPE, lambda models: models)
+
+
+def _refresh(store, scope, project):
     """Reserve the request before I/O. A crash spends the slot, never retries."""
     with store.lock:
         db = store.db
@@ -69,19 +73,19 @@ def refresh(store):
         db.execute("BEGIN IMMEDIATE")
         try:
             now = int(store.clock())
-            row = db.execute("SELECT state FROM price_discovery WHERE scope=?", (SCOPE,)).fetchone()
+            row = db.execute("SELECT state FROM price_discovery WHERE scope=?", (scope,)).fetchone()
             state = json.loads(row[0]) if row else {"next": 0}
             allowed = now >= state["next"]
             if allowed:
                 state["next"] = now + TTL
                 lease = json.dumps(state)
-                db.execute("INSERT OR REPLACE INTO price_discovery VALUES (?,?)", (SCOPE, lease))
+                db.execute("INSERT OR REPLACE INTO price_discovery VALUES (?,?)", (scope, lease))
             db.execute("COMMIT")
         except BaseException:
             db.execute("ROLLBACK")
             raise
     if not allowed:
-        return _report(state, now, "deferred", 0)
+        return _report(state, now, "deferred", 0, scope)
     headers = {k: v for k, v in state.get("validators", {}).items()
                if k in ("If-None-Match", "If-Modified-Since") and re.fullmatch(r"[ -~]{1,256}", v)}
     old = state.get("models", {})
@@ -94,7 +98,7 @@ def refresh(store):
             status = "not_modified"
             state["diff"] = {}
         else:
-            models = parse_page(raw)
+            models = project(parse_page(raw))
             digest = hashlib.sha256(json.dumps(models, sort_keys=True).encode()).hexdigest()
             validators = {}
             for key, target in (("ETag", "If-None-Match"), ("Last-Modified", "If-Modified-Since")):
@@ -113,8 +117,8 @@ def refresh(store):
         status = "rejected"
     with store.lock:
         changed = db.execute("UPDATE price_discovery SET state=? WHERE scope=? AND state=?",
-                             (json.dumps(state), SCOPE, lease)).rowcount
-    return _report(state, now, status if changed else "superseded", 1)
+                             (json.dumps(state), scope, lease)).rowcount
+    return _report(state, now, status if changed else "superseded", 1, scope)
 
 
 def candidates(store):

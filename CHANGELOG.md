@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0 — 2026-12-27
+
+- Add an offline candidate catalog and read-only daily price review. Track direct documentation and OpenRouter separately. Keep reviewed rates and shadow usage unchanged.
+
 ## 1.10.0 — 2026-12-27
 
 - Add opt-in OpenRouter Chat Completions shadow observation, including verified final stream usage. Keep router credits and upstream cost reports separate. No extra requests or dispatch budget changes.

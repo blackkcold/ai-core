@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blackkcold-ai-core"
-version = "1.10.0"
+version = "1.11.0"
 description = "A lightweight multi-provider AI registry, model catalog, search and MCP/HTTP gateway"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -32,4 +32,4 @@ ai-core-mcp = "aicore.mcp:main"
 include = ["aicore*"]
 
 [tool.setuptools.package-data]
-aicore = ["providers.json", "model_catalog.json", "pricebook.json"]
+aicore = ["providers.json", "model_catalog.json", "pricebook.json", "price_candidates.json"]

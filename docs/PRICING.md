@@ -193,3 +193,65 @@ credits, then test invoice reconciliation. Enforcing budgets requires explicit
 approval. Payments and resale are separate decisions. To roll back, stop the
 maintenance job and shadow writers and reinstall v1.8.0. Its existing tables
 are unchanged. Preserve the database for audit.
+
+## Candidate review
+
+Run `ai-core pricing catalog` offline or import `catalog` from
+`aicore.price_candidates`. [Revisioned source](../aicore/price_candidates.json)
+lists selected observations in USD per million text tokens. Null means
+unknown, including effective dates. No inference about account access,
+discounts, existing balances, ancillary costs or actual bills is possible.
+Only `pricing list` supplies the rates used for quotes.
+
+- Direct sources are manually checked against [OpenAI Standard](https://developers.openai.com/api/docs/pricing),
+  [DeepSeek peak](https://api-docs.deepseek.com/quick_start/pricing)
+  and [Gemini paid Standard](https://ai.google.dev/gemini-api/docs/pricing).
+  See each row's scope. The daily job reports review dates without
+  contacting these providers or assuming credentials. Recheck at 30 UTC days.
+- [OpenRouter](https://openrouter.ai/docs/api_reference/models) prompt
+  and completion amounts are per token. Multiply by one million using
+  decimal arithmetic. A dynamic -1 stays unknown. These observations
+  apply only to that router, even for a matching underlying model.
+  Bundled router observations go stale the next UTC date. Future dates
+  always count as stale. A fresh workflow report never resets bundled dates.
+
+### Daily operations
+
+[Daily price review](../.github/workflows/price-review.yml) runs on main
+at 06:17 UTC, subject to GitHub scheduling. Inspect the run at its exact
+commit and download its 14-day `price-review-<sha>-<run_id>` artifact.
+Treat IDs in review.json as untrusted text. The artifact is unsigned.
+No write token, PR trigger, user keys or application database is needed.
+
+To run independently from the checkout, use a new dedicated directory
+outside the repo and reuse its state on subsequent runs. This is an
+explicit public network operation.
+
+```sh
+python -m ci.price_review ../review-state/metadata.sqlite3 ../review-state/review.json
+```
+
+Read `openrouter.requests` as reserved GET attempts, including conditional
+304s and failures. One scheduled slot daily, at most one public text-page
+GET per attempt and per 24 hours with shared state. Concurrent jobs queue.
+Reruns skip fetching. A delayed previous run can defer the next one.
+The Actions cache stores only disposable review state including validators,
+model IDs, rate fingerprints and selected amounts. Cache eviction or
+interrupted saves can lose the baseline and reset the cooldown. Separate
+local runs and explicit CLI refreshes use independent budgets.
+
+Check status, checked (last accepted epoch seconds), stale, digest,
+count and unknown (missing prompt or completion). A rejected page fails
+the job with 1/2/4 day backoff and preserves the previous snapshot.
+A next link, missing total or 1000 rows also requires manual investigation.
+Without two accepted pages changes stays null. Otherwise added, missing
+and changed report counts and up to 20 IDs each. Changed covers the
+tracked token and request rates, excluding context length. Missing means
+absent from this page only. Compare samples with the repository even
+on the first successful run.
+
+Review evidence before opening an ordinary PR. Update exact IDs, scopes,
+checked dates and amounts only where verified, increment revision and run
+`python -m unittest discover -s tests -p 'test_pric*.py'`. Roll back with
+a corrective revision or revert the workflow. No automation updates the
+repository, signed catalog, PriceBook or billing ledger.
