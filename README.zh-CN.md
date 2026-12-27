@@ -46,6 +46,8 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 搜索
 
+可用 Python `Core.search`、`Core.search_events` 或 HTTP 客户端接入[搜索内核](docs/SEARCH_CORE.md)。运行 `python -m examples.embedded_search` 可离线体验。
+
 ```bash
 ai-core search "Python"
 ai-core search "论文检索" --provider openalex
