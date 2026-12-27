@@ -46,6 +46,8 @@ Alternatively start LM Studio's local server with a model. No local runtime/mode
 
 ## Search
 
+Use [Search Core](docs/SEARCH_CORE.md) through Python `Core.search`, `Core.search_events` or the HTTP clients. Run `python -m examples.embedded_search` for an offline example.
+
 ```bash
 ai-core search "Python"
 ai-core search "research papers" --provider openalex

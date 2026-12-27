@@ -51,6 +51,25 @@ class HTTPTests(unittest.TestCase):
         conn.close()
         return code, data
 
+    def test_search_events_auth_validation_and_terminal_state(self):
+        from aicore.client import AICoreClient
+        from aicore.search import SearchRouter
+        from examples.embedded_search import FixtureTransport
+
+        path = "/v1/tools/web_search/events"
+        request = {"query": "fixture"}
+        self.assertEqual(self.call("POST", path, request, authenticated=False)[0], 401)
+        self.assertEqual(self.call("POST", path, {})[0], 422)
+        client = AICoreClient(f"http://127.0.0.1:{self.port}", token="X" * 32)
+        self.assertEqual(list(client.search_events(request))[-1]["code"], "provider_unavailable")
+        self.service.search = SearchRouter(Settings(), self.store, FixtureTransport())
+        request["provider"] = "wikipedia"
+        events = list(client.search_events(request))
+        self.assertEqual([e["kind"] for e in events], ["started", "provider", "result"])
+        result = client.search("fixture", provider="wikipedia")
+        self.assertTrue(result["cached"])
+        self.assertEqual(result["hits"], events[-1]["result"]["hits"])
+
     def test_health_unauthenticated(self):
         status, data = self.call("GET", "/healthz", authenticated=False)
         self.assertEqual(status, 200)

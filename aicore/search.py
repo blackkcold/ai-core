@@ -1,10 +1,4 @@
-"""Six opt-in search providers with normalized evidence, failover, and quotas.
-
-Default is keyless Tavily and Firecrawl only. The keyed API pathways can
-consume money/credits: AI_CORE_ALLOW_METERED_SEARCH=1 and an explicit per-
-provider daily limit are both required. We never assume a published free tier
-guarantees no paid charges on the user's account.
-"""
+"""Portable search policy, accounting and execution shared by all front ends."""
 from __future__ import annotations
 
 import hashlib
@@ -12,89 +6,19 @@ import json
 import os
 import re
 import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone, timedelta
-from html import unescape
-from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 
-from .errors import BudgetExceeded, InvalidRequest, MissingCredential, ProviderUnavailable, UpstreamError
+from .errors import (BudgetExceeded, CoreError, InvalidRequest, ProviderUnavailable,
+                     SearchCancelled, SearchTimeout, UpstreamError)
+from .search_evidence import merge_hits
+from .search_providers import (DEFAULT_ORDER, RECENCY_DAYS, SEARCH_PROVIDERS,
+                               _call, _filter_recency, _hits, list_search_providers)
 from .settings import Settings
 from .store import Store
 from .transport import Transport
-from .search_free import PUBLIC_SEARCH, search_public
-from .search_extra import EXTRA_SEARCH, search_extra
-
-
-SEARCH_PROVIDERS = {
-    "tavily": {"endpoint": "https://api.tavily.com/search", "env": "TAVILY_API_KEY",
-               "auth": "optional", "docs": "https://docs.tavily.com/documentation/api-reference/endpoint/search"},
-    "firecrawl": {"endpoint": "https://api.firecrawl.dev/v2/search", "env": "FIRECRAWL_API_KEY",
-                  "auth": "optional", "docs": "https://docs.firecrawl.dev/api-reference/v2-endpoint/search"},
-    "tinyfish": {"endpoint": "https://api.search.tinyfish.ai", "env": "TINYFISH_API_KEY",
-                 "auth": "required", "docs": "https://tinyfish.ai/"},
-    "exa": {"endpoint": "https://api.exa.ai/search", "env": "EXA_API_KEY",
-            "auth": "required", "docs": "https://docs.exa.ai/reference/search"},
-    "parallel": {"endpoint": "https://api.parallel.ai/v1/search", "env": "PARALLEL_API_KEY",
-                 "auth": "required", "docs": "https://docs.parallel.ai/api-reference/search-api/search"},
-    "brave": {"endpoint": "https://api.search.brave.com/res/v1/web/search", "env": "BRAVE_API_KEY",
-              "auth": "required", "docs": "https://api-dashboard.search.brave.com/app/documentation/web-search"},
-}
-for _public_id, _source in PUBLIC_SEARCH.items():
-    SEARCH_PROVIDERS[_public_id] = {
-        "endpoint": _source["endpoint"], "env": "", "auth": "none",
-        "docs": _source["docs"], "categories": _source["categories"],
-        "supports_recency": _source["recency"], "keyless": True,
-    }
-
-SEARCH_PROVIDERS.update(EXTRA_SEARCH)
-
-DEFAULT_ORDER = (
-    "you-free-mcp", "wikipedia", "hackernews", "openalex", "crossref", "europepmc",
-    "stackoverflow", "openlibrary", "tavily", "firecrawl",
-    "tinyfish", "parallel", "exa", "brave",
-    "perplexity", "you", "jina", "newsapi", "searxng",
-)
-RECENCY_DAYS = {"24h": 1, "7d": 7, "30d": 30, "90d": 90, "1y": 365}
-_REGEX_TAG = re.compile(r"<[^>]*>")
-
-
-def list_search_providers() -> list[dict]:
-    return [{"id": k, **dict(v)} for k, v in SEARCH_PROVIDERS.items()]
-
-
-def _text(value, length=4000) -> str:
-    if not isinstance(value, str):
-        return ""
-    return unescape(_REGEX_TAG.sub(" ", value)).strip()[:length]
-
-
-def _public_url(value) -> str | None:
-    if not isinstance(value, str) or len(value) > 4096:
-        return None
-    try:
-        p = urlsplit(value)
-        if p.scheme not in {"http", "https"} or not p.hostname or p.username or p.password:
-            return None
-        if p.hostname in {"localhost", "127.0.0.1", "::1"} or p.hostname.endswith((".local", ".internal")):
-            return None
-        import ipaddress
-        try:
-            ip = ipaddress.ip_address(p.hostname)
-            if not ip.is_global:
-                return None
-        except ValueError:
-            pass
-        return urlunsplit((p.scheme, p.netloc.lower(), p.path or "/", p.query, ""))
-    except ValueError:
-        return None
-
-
-def _canonical(url: str) -> str:
-    p = urlsplit(url)
-    qs = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
-          if not k.lower().startswith("utm_") and k.lower() not in {"fbclid", "gclid"}]
-    return urlunsplit((p.scheme, p.netloc.lower().removeprefix("www."), p.path.rstrip("/") or "/",
-                       urlencode(sorted(qs)), ""))
 
 
 @dataclass(frozen=True)
@@ -115,6 +39,11 @@ class SearchQuery:
         query = data.get("query", "")
         if not isinstance(query, str) or not 1 <= len(query.strip()) <= 600:
             raise InvalidRequest("query must contain 1..600 characters")
+        for field in ("recency", "provider", "mode", "category"):
+            if data.get(field) is not None and not isinstance(data[field], str):
+                raise InvalidRequest("invalid " + field)
+        if re.search(r"[\ud800-\udfff]", query):
+            raise InvalidRequest("invalid query encoding")
         limit = data.get("limit", 6)
         attempts = data.get("max_attempts", 3)
         if type(limit) is not int or not 1 <= limit <= 20:
@@ -147,118 +76,20 @@ class _PendingSearch:
     error: BaseException | None = None
 
 
-def _get(obj, *keys):
-    for key in keys:
-        if isinstance(obj, dict):
-            obj = obj.get(key)
-        else:
-            return None
-    return obj
+@dataclass(frozen=True)
+class _Control:
+    cancel: threading.Event | None = None
+    deadline: float | None = None
 
-
-def _hits(provider: str, rows: list) -> list[dict]:
-    results = []
-    for index, item in enumerate(rows or []):
-        if not isinstance(item, dict):
-            continue
-        url = _public_url(item.get("url"))
-        if not url:
-            continue
-        item_text = item.get("snippet") or item.get("description") or item.get("content") or ""
-        highlights = item.get("highlights") or item.get("excerpts")
-        if isinstance(highlights, list) and highlights:
-            item_text = "\n".join(str(x) for x in highlights)
-        results.append({
-            "url": url,
-            "title": _text(item.get("title") or url, 500),
-            "snippet": _text(item_text),
-            "published_at": item.get("publishedDate") or item.get("published_date") or
-                            item.get("publish_date") or item.get("date") or item.get("page_age"),
-            "provider": provider,
-            "rank": index + 1,
-            "inline_content": _text(item.get("raw_content") or item.get("rawContent"), 24000) or None,
-        })
-    return results
-
-
-def _call(provider: str, q: SearchQuery, key: str, transport: Transport, timeout: int) -> list[dict]:
-    endpoint = SEARCH_PROVIDERS[provider]["endpoint"]
-    if provider in PUBLIC_SEARCH:
-        return _hits(provider, search_public(provider, q, transport, timeout))
-    if provider in EXTRA_SEARCH:
-        return _hits(provider, search_extra(provider, q, key, transport, timeout))
-    if provider == "tavily":
-        headers = {"Authorization": "Bearer " + key} if key else {"X-Tavily-Access-Mode": "keyless"}
-        payload = {"query": q.query, "search_depth": "basic", "max_results": q.limit,
-                   "include_raw_content": True, "include_answer": False,
-                   "topic": "news" if q.recency else "general"}
-        if q.recency:
-            payload["days"] = RECENCY_DAYS[q.recency]
-        data = transport.request_json("POST", endpoint, headers=headers, body=payload, timeout=timeout)
-        return _hits(provider, data.get("results", []))
-    if provider == "firecrawl":
-        headers = {"Authorization": "Bearer " + key} if key else {}
-        payload = {"query": q.query, "limit": q.limit}
-        tbs = {"24h": "qdr:d", "7d": "qdr:w", "30d": "qdr:m", "1y": "qdr:y"}.get(q.recency)
-        if tbs:
-            payload["tbs"] = tbs
-        data = transport.request_json("POST", endpoint, headers=headers, body=payload, timeout=timeout)
-        return _hits(provider, _get(data, "data", "web") or data.get("web") or [])
-    if not key:
-        raise MissingCredential("missing key for " + provider)
-    if provider == "tinyfish":
-        params = {"query": q.query}
-        if q.language:
-            params["language"] = q.language[:2]
-        if q.recency:
-            params["recency_minutes"] = str(RECENCY_DAYS[q.recency] * 1440)
-        data = transport.request_json("GET", endpoint + "?" + urlencode(params),
-                                      headers={"X-API-Key": key}, timeout=timeout)
-        return _hits(provider, data.get("results", []))[:q.limit]
-    if provider == "exa":
-        payload = {"query": q.query, "type": "auto", "numResults": q.limit,
-                   "contents": {"highlights": True}}
-        if q.recency:
-            timestamp = datetime.now(timezone.utc) - timedelta(days=RECENCY_DAYS[q.recency])
-            payload["startPublishedDate"] = timestamp.isoformat().replace("+00:00", "Z")
-        data = transport.request_json("POST", endpoint, headers={"x-api-key": key},
-                                      body=payload, timeout=timeout)
-        return _hits(provider, data.get("results", []))
-    if provider == "parallel":
-        data = transport.request_json("POST", endpoint, headers={"x-api-key": key},
-                                      body={"objective": q.query, "search_queries": [q.query], "mode": "fast"},
-                                      timeout=timeout)
-        return _hits(provider, data.get("results", []))[:q.limit]
-    if provider == "brave":
-        params = {"q": q.query, "count": str(q.limit), "text_decorations": "false"}
-        freshness = {"24h": "pd", "7d": "pw", "30d": "pm", "1y": "py"}.get(q.recency)
-        if freshness:
-            params["freshness"] = freshness
-        data = transport.request_json("GET", endpoint + "?" + urlencode(params),
-                                      headers={"X-Subscription-Token": key}, timeout=timeout)
-        return _hits(provider, _get(data, "web", "results") or [])
-    raise InvalidRequest("unknown provider")
-
-
-def _filter_recency(rows: list[dict], recency: str | None) -> list[dict]:
-    if not recency:
-        return rows
-    cutoff = datetime.now(timezone.utc) - timedelta(days=RECENCY_DAYS[recency])
-    result = []
-    for item in rows:
-        published = item["published_at"]
-        if not isinstance(published, str):
-            result.append(item)  # unknown date is disclosed, never presented as verified recency
-            continue
-        try:
-            parsed = datetime.fromisoformat(published.replace("Z", "+00:00"))
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=timezone.utc)
-            if parsed >= cutoff:
-                result.append(item)
-        except ValueError:
-            result.append(item)
-    return result
+    def check(self, timeout: float) -> float:
+        if self.cancel is not None and self.cancel.is_set():
+            raise SearchCancelled("search cancelled")
+        if self.deadline is None:
+            return timeout
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise SearchTimeout("search deadline exceeded")
+        return min(timeout, remaining)
 
 
 class SearchRouter:
@@ -272,9 +103,9 @@ class SearchRouter:
         self._inflight_lock = threading.Lock()
         self._inflight: dict[str, _PendingSearch] = {}
 
-    def search(self, raw: dict, tenant: str = "local") -> dict:
+    def _plan(self, raw: dict, tenant: str):
         q = SearchQuery.parse(raw)
-        if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", tenant):
+        if not isinstance(tenant, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", tenant):
             raise InvalidRequest("invalid tenant")
         enabled = [p for p in DEFAULT_ORDER if p in self.settings.search_enabled]
         if q.provider:
@@ -284,10 +115,14 @@ class SearchRouter:
         else:
             enabled = [p for p in enabled if q.category in
                        SEARCH_PROVIDERS[p].get("categories", ["general"])]
-        key_data = {"tenant": tenant, "query": q.query, "limit": q.limit, "recency": q.recency,
+        key_data = {"retrieval_version": 1, "tenant": tenant, "query": q.query, "limit": q.limit, "recency": q.recency,
                     "lang": q.language, "category": q.category, "providers": enabled, "mode": q.mode,
                     "max_attempts": q.max_attempts, "metered": self.settings.search_allow_metered}
         cache_key = hashlib.sha256(json.dumps(key_data, sort_keys=True).encode()).hexdigest()
+        return q, enabled, cache_key
+
+    def search(self, raw: dict, tenant: str = "local") -> dict:
+        q, enabled, cache_key = self._plan(raw, tenant)
         cached = self.store.cache_get(cache_key)
         if cached:
             return {**cached, "cached": True, "attempts": 0}
@@ -311,7 +146,8 @@ class SearchRouter:
             if cached:
                 result = {**cached, "cached": True, "attempts": 0}
             else:
-                result = self._search_uncached(q, tenant, enabled, cache_key)
+                events = self._retrieve(q, tenant, enabled, cache_key, _Control())
+                result = next(event["result"] for event in events if event["kind"] == "result")
             pending.result = result
             return result
         except BaseException as exc:
@@ -323,10 +159,42 @@ class SearchRouter:
                     del self._inflight[cache_key]
             pending.event.set()
 
-    def _search_uncached(self, q: SearchQuery, tenant: str,
-                         enabled: list[str], cache_key: str) -> dict:
+    def events(self, raw: dict, tenant: str = "local", *,
+               cancel: threading.Event | None = None) -> Iterator[dict]:
+        """An independently cancellable run. Validation precedes the first event."""
+        q, enabled, cache_key = self._plan(raw, tenant)
+        control = _Control(cancel, time.monotonic() + self.settings.timeout_seconds)
+        yield {"version": 1, "seq": 0, "kind": "started"}
+        seq = 1
+        try:
+            control.check(1)
+            cached = self.store.cache_get(cache_key)
+            control.check(1)
+            if cached:
+                yield {"version": 1, "seq": seq, "kind": "result",
+                       "result": {**cached, "cached": True, "attempts": 0}}
+                return
+            for event in self._retrieve(q, tenant, enabled, cache_key, control):
+                yield {"version": 1, "seq": seq, **event}
+                seq += 1
+        except CoreError as exc:
+            yield {"version": 1, "seq": seq, "kind": "error", "code": exc.code}
+
+    @contextmanager
+    def _slot(self, control):
+        while not self._provider_slots.acquire(timeout=control.check(0.1)):
+            pass
+        try:
+            control.check(1)
+            yield
+        finally:
+            self._provider_slots.release()
+
+    def _retrieve(self, q: SearchQuery, tenant: str, enabled: list[str],
+                  cache_key: str, control: _Control) -> Iterator[dict]:
         attempted, failures, all_hits, used, warnings = 0, [], [], [], []
         for provider in enabled:
+            control.check(1)
             if attempted >= q.max_attempts:
                 break
             spec = SEARCH_PROVIDERS[provider]
@@ -348,17 +216,22 @@ class SearchRouter:
             if provider not in self.settings.search_daily_limits:
                 failures.append({"provider": provider, "reason": "missing_budget"})
                 continue
+            hits = []
             try:
-                attempt = self.store.reserve(
-                    provider, tenant, self.settings.search_daily_limits[provider],
-                    self.settings.search_monthly_limits.get(provider))
-            except BudgetExceeded:
-                failures.append({"provider": provider, "reason": "local_budget_exceeded"})
-                continue
-            attempted += 1
-            try:
-                with self._provider_slots:
-                    hits = _call(provider, q, key, self.transport, self.settings.timeout_seconds)
+                with self._slot(control):
+                    attempt = self.store.reserve(
+                        provider, tenant, self.settings.search_daily_limits[provider],
+                        self.settings.search_monthly_limits.get(provider))
+                    attempted += 1
+                    try:
+                        timeout = control.check(self.settings.timeout_seconds)
+                        hits = _call(provider, q, key, self.transport, timeout)
+                        control.check(1)
+                    except (SearchTimeout, SearchCancelled) as exc:
+                        self.store.finish(attempt, exc.code)
+                        raise
+                    except (AttributeError, TypeError, ValueError, OSError, KeyError, IndexError):
+                        raise ProviderUnavailable("invalid search response") from None
                 self.store.finish(attempt, "success")
                 if q.recency in {"90d"} and provider in {"firecrawl", "brave"}:
                     warnings.append(provider + ": no equivalent upstream 90-day filter; locally filtered dated results")
@@ -366,8 +239,6 @@ class SearchRouter:
                 if hits:
                     used.append(provider)
                     all_hits.extend(hits)
-                    if q.mode == "free-first":
-                        break
                 else:
                     failures.append({"provider": provider, "reason": "empty"})
             except UpstreamError as exc:
@@ -386,19 +257,24 @@ class SearchRouter:
             except InvalidRequest as exc:
                 self.store.finish(attempt, "error")
                 failures.append({"provider": provider, "reason": exc.code})
-        unique = []
-        seen = set()
-        for hit in all_hits:
-            canonical = _canonical(hit["url"])
-            if canonical not in seen:
-                seen.add(canonical)
-                unique.append(hit)
-        out = {"query": q.query, "hits": unique[:q.limit], "providers": used,
+            except BudgetExceeded:
+                failures.append({"provider": provider, "reason": "local_budget_exceeded"})
+                continue
+            control.check(1)
+            success = bool(hits)
+            yield {"kind": "provider", "provider": provider,
+                   "status": "success" if success else failures[-1]["reason"]}
+            if success and q.mode == "free-first":
+                break
+        control.check(1)
+        unique = merge_hits(all_hits, q.limit)
+        out = {"query": q.query, "hits": unique, "providers": used,
                "attempts": attempted, "cached": False, "failures": failures, "warnings": warnings,
                "date_filter_note": "Undated results may not satisfy the requested recency" if q.recency else None}
+        control.check(1)
         if unique:
             self.store.cache_put(cache_key, out, self.settings.search_cache_seconds)
-            return out
         if attempted == 0:
             raise ProviderUnavailable("no search provider is eligible; check configuration, keys and budgets")
-        return out  # return empty hits with provider-specific failure provenance
+        control.check(1)
+        yield {"kind": "result", "result": out}

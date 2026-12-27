@@ -10,6 +10,7 @@ import sys
 
 from .errors import CoreError, InvalidRequest
 from .generator import generate_setup
+from .openapi import search_request_schema
 from .registry import list_providers
 from .search import list_search_providers
 from .service import Service
@@ -20,14 +21,7 @@ from .free import free_catalog
 
 TOOLS = [
     {"name": "web_search", "description": "Search the web with configured provider quotas and source citations.",
-     "inputSchema": {"type": "object", "properties": {
-         "query": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 20},
-         "max_attempts": {"type": "integer", "minimum": 1, "maximum": 6},
-         "recency": {"type": "string"}, "provider": {"type": "string"},
-         "category": {"type": "string", "enum": ["general", "research", "news", "developer", "books"]},
-         "language": {"type": "string"},
-         "mode": {"type": "string", "enum": ["free-first", "deep"]}},
-         "required": ["query"]}},
+     "inputSchema": search_request_schema()},
     {"name": "web_fetch", "description": "Fetch public HTTPS textual page via pinned-DNS safe reader.",
      "inputSchema": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}},
     {"name": "list_providers", "description": "List registered model and search providers.",
