@@ -34,7 +34,8 @@ class Service:
     def __init__(self, settings: Settings, store: Store | None = None,
                  *, transport=None, fetcher=None):
         self.settings = settings
-        self.store = store or Store(str(settings.resolved_db))
+        # Store resolves filesystem paths and preserves SQLite's :memory: sentinel.
+        self.store = store if store is not None else Store(settings.state_db)
         self.search = SearchRouter(settings, self.store, transport)
         self.models = ModelCatalog(self.store, transport, timeout=settings.timeout_seconds)
         self.reference = ReferenceCatalog(self.store, transport)

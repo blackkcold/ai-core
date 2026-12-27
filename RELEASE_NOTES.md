@@ -14,6 +14,7 @@ Run `ai-core search-providers` to check the local registry without making a prov
 
 - This release adds a universal Python wheel, a Python source distribution, BUILD.json and SHA256SUMS. Linux and Windows test installation, CLI, MCP and in-process search with synthetic records. Release CI downloads the published files for comparison.
 - Build metadata now uses the SPDX expression `LicenseRef-MITNC-1.0` and includes the original LICENSE. Building from source requires setuptools 77.0.3 or later.
+- Fix service startup with explicit SQLite `:memory:` on Windows. That setting now uses a transient ledger across platforms. For production, keep a durable state path to preserve quotas between restarts.
 - Existing search, chat, gateway and SwiftPM interfaces and budget defaults are unchanged. No provider account, new runtime dependency or production deployment is required.
 
 ## Verification and rollback

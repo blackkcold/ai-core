@@ -96,10 +96,14 @@ def smoke(folder, ver):
                                              cwd=root, env=env)
             if not json.loads(result)["providers"]:
                 raise ValueError("Empty installed provider registry")
-            response = subprocess.check_output([scripts / ("ai-core-mcp" + suffix)], cwd=root,
-                env=env, input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n')
-            if json.loads(response)["result"] != {}:
-                raise ValueError("Installed MCP ping failed")
+            for db in (":memory:", str(root / "ledger.sqlite3")):
+                response = subprocess.check_output([scripts / ("ai-core-mcp" + suffix)], cwd=root,
+                    env={**env, "AI_CORE_STATE_DB": db},
+                    input=b'{"jsonrpc":"2.0","id":1,"method":"ping"}\n')
+                if json.loads(response)["result"] != {}:
+                    raise ValueError("Installed MCP ping failed")
+            if not (root / "ledger.sqlite3").is_file():
+                raise ValueError("Missing persistent ledger")
 
 
 if __name__ == "__main__":

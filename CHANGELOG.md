@@ -3,6 +3,7 @@
 ## 1.5.1 — 2026-12-27
 
 - Publish a universal Python wheel, source distribution, SHA-256 checksums and a build record from the tested commit. Verify installed CLI, stdio MCP and embedded search on Linux and Windows, then download and compare published assets.
+- Preserve explicit SQLite `:memory:` in HTTP and MCP services, fixing Windows startup and unintended file creation. Use a durable path for persistent quotas.
 - Adopt PEP 639 license metadata without changing MITNC-1.0 terms. Pin Node 24 compatible workflow actions. Preserve all platform and release gates.
 
 ## 1.5.0 — 2026-12-27
