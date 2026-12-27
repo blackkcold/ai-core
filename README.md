@@ -23,6 +23,8 @@ A lightweight, source-available AI integration core for multiple applications.
 
 ## Install
 
+For Python 3.11+, use the wheel command in the [latest release](https://github.com/blackkcold/ai-core/releases/latest). See [offline checks and rollback](docs/DISTRIBUTIONS.md). For an editable source checkout, run the following commands.
+
 ```bash
 git clone https://github.com/blackkcold/ai-core.git
 cd ai-core

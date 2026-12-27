@@ -19,8 +19,10 @@ jobs:
       kotlin: ${{ steps.plan.outputs.kotlin }}
       typescript: ${{ steps.plan.outputs.typescript }}
       container: ${{ steps.plan.outputs.container }}
+      package: ${{ steps.plan.outputs.package }}
+      windows: ${{ steps.plan.outputs.windows }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -39,8 +41,8 @@ jobs:
       matrix:
         python-version: ['3.11', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile sources
@@ -66,8 +68,8 @@ jobs:
     name: TypeScript client typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38  # v6
         with:
           node-version: '22'
       - name: Compile TypeScript client
@@ -84,7 +86,7 @@ jobs:
     name: Swift client typecheck
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
       - name: Typecheck native Swift client
         run: swiftc -typecheck clients/swift/AICoreClient.swift
       - name: Test embeddable Swift search harness
@@ -98,12 +100,12 @@ jobs:
     name: Kotlin/JVM client compilation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961  # v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c  # v5
         with:
           gradle-version: '8.14.3'
       - name: Compile Kotlin client
@@ -115,7 +117,7 @@ jobs:
     name: Container build and health smoke
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
       - name: Validate Docker Compose profiles
         run: |
           docker compose --env-file .env.example config --quiet
@@ -132,13 +134,55 @@ jobs:
           done
           docker logs ai-core-ci-smoke
           exit 1
+
+  package:
+    name: Build and install Python distributions
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    needs: impact
+    if: needs.impact.outputs.package == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install setuptools==84.2.1
+      - id: build
+        run: python ci/distributions.py build dist
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
+        with:
+          name: python-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Windows installed CLI, MCP and Core
+    needs: [impact, package]
+    if: needs.impact.outputs.windows == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install setuptools==84.2.1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+        with:
+          name: python-${{ github.sha }}
+          path: dist
+      - run: python ci/distributions.py smoke dist
+        env:
+          EXPECTED_DIGEST: ${{ needs.package.outputs.digest }}
+
   gate:
     name: Required checks
     runs-on: ubuntu-latest
-    needs: [impact, quality, typescript, swift, kotlin, container]
+    needs: [impact, quality, typescript, swift, kotlin, container, package, windows]
     if: always()
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           persist-credentials: false
       - name: Require every selected job to pass
@@ -148,8 +192,10 @@ jobs:
 
   release:
     name: Publish GitHub Release
+    env:
+      EXPECTED_DIGEST: ${{ needs.package.outputs.digest }}
     runs-on: ubuntu-latest
-    needs: [gate, quality, typescript, swift, kotlin, container]
+    needs: [gate, quality, typescript, swift, kotlin, container, package, windows]
     if: >-
       github.event_name == 'push' &&
       github.ref == 'refs/heads/main' &&
@@ -157,7 +203,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
+        with:
+          name: python-${{ github.sha }}
+          path: dist
+      - run: python ci/distributions.py verify dist
       - name: Create version tag and release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -167,8 +220,26 @@ jobs:
             echo "Release commit subject must match pyproject version" >&2
             exit 1
           fi
-          gh release create "v$version" \
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          if git ls-remote --exit-code origin "refs/tags/v$version"; then
+            echo "Refusing to reuse an existing tag" >&2
+            exit 1
+          else
+            test "$?" = 2
+          fi
+          gh release create "v$version" dist/* \
             --target "$GITHUB_SHA" \
             --title "AI Core v$version" \
             --notes-file RELEASE_NOTES.md \
             --latest
+      - name: Read back published tag, notes and assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(python -c 'import tomllib;print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/v$version" --jq .sha)" = "$GITHUB_SHA"
+          gh release download "v$version" --dir readback
+          python ci/distributions.py verify readback
+          diff -r dist readback
+          gh release view "v$version" --json body,isDraft,isPrerelease,name,url > published.json
+          python ci/distributions.py report readback

@@ -23,6 +23,8 @@
 
 ## 安装
 
+Python 3.11 及以上可直接使用[最新发布页](https://github.com/blackkcold/ai-core/releases/latest)的 wheel 安装命令。另见[离线校验与回退](docs/DISTRIBUTIONS.md)。开发者可按以下步骤从源码安装。
+
 ```bash
 git clone https://github.com/blackkcold/ai-core.git
 cd ai-core

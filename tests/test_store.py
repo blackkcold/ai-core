@@ -8,6 +8,30 @@ from aicore.store import Store
 
 
 class StoreTests(unittest.TestCase):
+    def test_service_preserves_memory_and_durable_paths(self):
+        from aicore import Settings
+        from aicore.service import Service
+
+        memory = Service(Settings(state_db=":memory:"))
+        try:
+            self.assertEqual(memory.store.path, ":memory:")
+            self.assertEqual(memory.store.db.execute("PRAGMA database_list").fetchone()[2], "")
+        finally:
+            memory.store.close()
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Settings(state_db=str(Path(tmp) / "nested" / "ledger.db"))
+            first = Service(cfg)
+            try:
+                first.store.reserve("wikipedia", "test", 1)
+            finally:
+                first.store.close()
+            second = Service(cfg)
+            try:
+                self.assertEqual(second.store.path, str(cfg.resolved_db))
+                self.assertEqual(second.store.quota_snapshot("wikipedia")["used_today"], 1)
+            finally:
+                second.store.close()
+
     def test_tilde_path_is_normalized_for_directory_and_connection(self):
         with tempfile.TemporaryDirectory() as home:
             with patch.dict(os.environ, {"HOME": home}):
