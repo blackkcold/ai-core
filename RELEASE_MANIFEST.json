@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.13.0",
+  "version": "1.14.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -43,6 +43,11 @@
     "ai-core free-models --offline",
     "ai-core free-models --doctor",
     "aicore.access.access_catalog",
+    "ai-core capsule example",
+    "ai-core capsule plan",
+    "ai-core capsule doctor",
+    "ai-core capsule invoke",
+    "aicore.capsule.invoke",
     "ai-core budget",
     "ai-core budget audit",
     "ai-core budget rebuild --confirmed",
@@ -86,6 +91,7 @@
     "Installed offline access doctor on Linux and Windows, plus independent image quota denial",
     "Installed candidate catalog on Linux and Windows, daily review fixtures and last-good retention",
     "Legacy journal migration, rollback, concurrent initialization, replay and installed audit CLI",
+    "Installed private chat capsule CLI and Python from empty directories plus offline planning and interruption tests",
     "Virtual reservations, crash recovery, isolation and installed loopback CLI on Linux and Windows",
     "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI",
     "OpenRouter JSON and SSE shadow observation with synthetic usage, cancellation, isolation and installed CLI checks"
@@ -110,6 +116,7 @@
     "command_code_enabled": false,
     "signed_catalog_refresh": "explicit host opt-in; no default production URL or key",
     "image_daily_limit": 0,
+    "capsule": "preview-1, dedicated local chat only with explicit project binding",
     "virtual_project_budget": "off, dedicated local budget entrypoints only",
     "capture_openrouter_usage": false
   },

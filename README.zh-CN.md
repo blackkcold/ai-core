@@ -52,6 +52,8 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 离线报价与影子核算
 
+用 [chat.private 配方](docs/CAPSULE.md) 在 Python 或 CLI 离线检查能力，再显式绑定已有的本地 Ollama 项目额度。执行回执不含提示词或回复。
+
 通过 [项目虚拟额度](docs/BUDGETS.md) 可为本地 Ollama 的独立非流式调用设置硬上限。使用 `ai-core budget --help` 管理。普通聊天入口保持原有行为。
 
 运行 `ai-core pricing catalog` 离线查看[候选价格](docs/PRICING.md#candidate-review)、来源和核查日期。直连与路由价分列。每日报告供复核，不自动改价或启用模型。

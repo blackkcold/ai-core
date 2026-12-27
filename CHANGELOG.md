@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0 — 2026-12-27
+
+- Preview chat.private recipes with zero-network planning, one guarded Ollama invocation and a separate receipt in Python and the CLI. Keep existing profile and network entry points independent.
+
 ## 1.13.0 — 2026-12-27
 
 - Maintain project totals and open holds transactionally for virtual budgets. Add offline audit and explicitly confirmed rebuild from the immutable journal. Keep v1.12 writers compatible.
