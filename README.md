@@ -74,6 +74,8 @@ upstream reports stay separate and never change quotas.
 
 ## Image generation
 
+[Bridge a text model to reviewed image generation](docs/IMAGE-CAPSULE.md) with a separate request ID, count limit and receipt. Paid submission is off by default.
+
 Run `ai-core image capabilities` offline. The [image guide](docs/IMAGES.md)
 covers explicit paid approval, separate daily limits and review of inert tool
 proposals. Generation is disabled by default. Only Python and the CLI can submit requests.

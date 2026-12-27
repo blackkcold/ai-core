@@ -51,6 +51,8 @@ def direct(prompt, confirm_paid):
 
 ## Optional tool bridge
 
+For durable operation IDs and a separate execution receipt, use the [image capsule](IMAGE-CAPSULE.md). The direct example below leaves replay protection to the host.
+
 Offer `tools=[image_tool()]` only to a text model that supports function calls.
 Use a complete non-streaming reply. The [tool contract](../contracts/image/v1/tool.json)
 accepts only prompt text. A host can review the immutable parsed value without

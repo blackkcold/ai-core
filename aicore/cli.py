@@ -21,6 +21,15 @@ def parser():
     example = commands.add_parser("example", allow_abbrev=False)
     example.add_argument("--model", required=True)
     example.add_argument("--max-output", type=int, default=64)
+    commands.add_parser("image-example", allow_abbrev=False)
+    picture = commands.add_parser("image", allow_abbrev=False)
+    picture.add_argument("file")
+    picture.add_argument("--project", required=True)
+    picture.add_argument("--request-id", required=True)
+    picture.add_argument("--provider", required=True)
+    picture.add_argument("--model", required=True)
+    picture.add_argument("--approve-paid", action="store_true", required=True)
+    picture.add_argument("--reviewed-prompt-stdin", action="store_true", required=True)
     sample = commands.add_parser("search-example", allow_abbrev=False)
     sample.add_argument("--limit", type=int, default=5)
     public = commands.add_parser("search", allow_abbrev=False)
@@ -262,7 +271,7 @@ def main(argv=None):
             from .capsule import command
             result = command(args)
             print(json.dumps(result, indent=2))
-            return 2 if args.operation in ("invoke", "search") and result["receipt"]["status"] != "completed" else 0
+            return 2 if args.operation in ("invoke", "search", "image") and result["receipt"]["status"] != "completed" else 0
         if args.command == "budget":
             print(json.dumps(_budget(args), indent=2))
             return 0

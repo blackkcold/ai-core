@@ -66,6 +66,8 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 图片生成
 
+[让文本模型提出生图建议](docs/IMAGE-CAPSULE.md)，宿主复核并明确授权后才可提交。图片请求独立计次，按项目和请求 ID 防止重复派发。
+
 运行 `ai-core image capabilities` 离线查看支持范围。生图默认关闭，仅限 Python 和命令行。
 [接入指南](docs/IMAGES.md) 说明独立额度、单次付费授权和工具提议审核。聊天不会自动执行工具。
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.0 — 2026-12-27
+
+- Add a trusted image capsule with inert chat proposals, explicit paid review, durable dispatch IDs and separate image receipts. Reuse the existing metered route and daily image counter.
+
 ## 1.15.0 — 2026-12-27
 
 - Add an opt-in English Wikipedia recipe for trusted Python and CLI hosts with a Node example. Reuse Search Core events, quotas and evidence without loading a chat model. Guard duplicate dispatches in the existing SQLite transaction.

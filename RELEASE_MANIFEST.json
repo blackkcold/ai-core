@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -37,6 +37,10 @@
     "aicore.profiles.chat",
     "ai-core image capabilities",
     "ai-core image generate",
+    "ai-core capsule image-example",
+    "ai-core capsule image",
+    "aicore.capsule.image_proposal",
+    "aicore.capsule.image",
     "aicore.Core.generate_image",
     "aicore.Core.image_capabilities",
     "aicore.images.ImageRequest.from_tool",
@@ -91,6 +95,7 @@
     "Linux and Windows offline installation from sdist and wheel, CLI, MCP and embedded search",
     "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows",
     "Installed image CLI guards and synthetic dispatch on Linux and Windows",
+    "Installed image capsule CLI and Python with approval, duplicate guard and output failure fixtures",
     "Installed offline access doctor on Linux and Windows, plus independent image quota denial",
     "Installed candidate catalog on Linux and Windows, daily review fixtures and last-good retention",
     "Legacy journal migration, rollback, concurrent initialization, replay and installed audit CLI",
@@ -121,7 +126,7 @@
     "command_code_enabled": false,
     "signed_catalog_refresh": "explicit host opt-in; no default production URL or key",
     "image_daily_limit": 0,
-    "capsule": "preview-1, dedicated local chat and separately authorized public Wikipedia search",
+    "capsule": "preview-1, local chat, public Wikipedia and metered image generation with separate host policies",
     "virtual_project_budget": "off, dedicated local budget entrypoints only",
     "capture_openrouter_usage": false
   },

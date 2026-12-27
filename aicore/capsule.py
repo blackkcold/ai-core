@@ -9,6 +9,7 @@ from time import monotonic
 from .budget import BASE, PROVIDER, UNIT, ProjectBudget, _DuplicateAttempt, amount, identifier
 from .errors import BudgetExceeded, CoreError, InvalidRequest
 from .free import local_is_unmetered
+from .image_capsule import image, image_command, image_example, image_plan, image_proposal
 from .profiles import _load_document
 from .registry import get_provider
 from .search_capsule import search, search_example, search_plan
@@ -26,7 +27,9 @@ def example(model, max_output=64):
 
 
 def plan(recipe):
-    """Inspect either recipe offline. Execution remains capability-specific."""
+    """Inspect a recipe offline. Execution remains capability-specific."""
+    if type(recipe) is dict and recipe.get("capability") == "image.generate":
+        return image_plan(recipe)
     if type(recipe) is dict and recipe.get("capability") == "search.wikipedia":
         return search_plan(recipe)
     return _chat_plan(recipe)
@@ -180,6 +183,8 @@ def invoke(recipe, prompt, *, budget, request_id, timeout=60, cancel=None):
 
 
 def command(args):
+    if args.operation == "image-example":
+        return image_example()
     if args.operation == "search-example":
         return search_example(args.limit)
     if args.operation == "example":
@@ -187,7 +192,9 @@ def command(args):
     recipe = load(args.file)
     if args.operation in ("plan", "doctor"):
         return plan(recipe)
-    if args.operation == "search":
+    if args.operation == "image":
+        image_plan(recipe)
+    elif args.operation == "search":
         search_plan(recipe)
     else:
         _chat_plan(recipe)
@@ -196,6 +203,8 @@ def command(args):
         raise InvalidRequest("capsule requires durable local state")
     try:
         with closing(Store(path)) as store:
+            if args.operation == "image":
+                return image_command(args, recipe, store)
             if args.operation == "search":
                 return search(recipe, sys.stdin.read(602), store=store, project=args.project,
                               request_id=args.request_id, allow_wikipedia=args.allow_wikipedia,
