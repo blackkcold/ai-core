@@ -188,7 +188,7 @@ separate. No account model scans, community price overrides or private feeds.
 
 [New API's reservation lifecycle](https://docs.newapi.pro/zh/docs/guide/console/settings/rate-settings)
 informs the roadmap. This independent implementation stops at shadow events.
-Next simulate transactional reservations and settlement deltas with synthetic
+See the [test-only transaction model](SYNTHETIC_BUDGETS.md) for synthetic
 credits, then test invoice reconciliation. Enforcing budgets requires explicit
 approval. Payments and resale are separate decisions. To roll back, stop the
 maintenance job and shadow writers and reinstall v1.8.0. Its existing tables
