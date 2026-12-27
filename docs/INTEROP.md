@@ -104,3 +104,5 @@ curl -fsS https://raw.githubusercontent.com/modelcontextprotocol/python-sdk/5283
 curl -fsS https://raw.githubusercontent.com/modelcontextprotocol/modelcontextprotocol/2025-11-25/schema/2025-11-25/schema.json -o legacy.json
 env/bin/python -I "$repo/ci/mcp_smoke.py" "$lab/env/bin/ai-core-mcp" schema.json legacy.json
 ```
+
+For optional private Linux builds, see the [desktop packaging experiment](DESKTOP.md).
