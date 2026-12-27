@@ -46,6 +46,12 @@ ai-core free-models                 # local readiness + keyed free-tier options
 
 Alternatively start LM Studio's local server with a model. No local runtime/model means **chat is not available** without a provider key. Hosted free tiers such as `openrouter/free` still require an account API key and have limits. Paid cloud inference is disabled unless explicitly budgeted.
 
+## Image generation
+
+Run `ai-core image capabilities` offline. The [image guide](docs/IMAGES.md)
+covers explicit paid approval, separate daily limits and review of inert tool
+proposals. Generation is disabled by default. Only Python and the CLI can submit requests.
+
 ## Operator profiles
 
 In a fresh directory, use `ai-core profile example > profile.json` in a UTF-8 shell.

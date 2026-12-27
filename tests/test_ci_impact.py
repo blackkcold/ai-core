@@ -15,6 +15,8 @@ class ImpactTests(unittest.TestCase):
             (["tests/test_distributions.py"], {"package", "windows"}),
             (["clients/typescript/client.ts"], {"typescript"}),
             (["contracts/search/v2/cases.jsonl"], ALL),
+            (["contracts/image/v1/tool.json"], ALL),
+            (["aicore/images.py"], {"container", "package", "windows"}),
             (["contracts/profile/v1/profile.schema.json"], ALL),
             (["aicore/llm.py"], ALL),
             (["aicore/profiles.py"], {"container", "package", "windows"}),

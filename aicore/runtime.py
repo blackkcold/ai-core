@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from threading import Event
 from uuid import uuid4
 
+from . import images
 from .llm import ChatGateway
 from .search import SearchRouter
 from .settings import Settings
@@ -26,7 +27,9 @@ class Core:
     """
 
     def __init__(self, settings: Settings | None = None, *,
-                 store: Store | None = None, transport: Transport | None = None):
+                 store: Store | None = None, transport: Transport | None = None,
+                 image_daily_limit: int = 0):
+        self._image_limit = image_daily_limit
         settings = settings if settings is not None else Settings()
         self._owns_store = store is None
         self._store = store if store is not None else Store(settings.state_db)
@@ -37,6 +40,19 @@ class Core:
             free_cloud_daily_limit=settings.free_cloud_daily_limit,
             command_code_enabled=settings.command_code_enabled,
         )
+
+    @staticmethod
+    def image_capabilities() -> dict:
+        """Describe the reviewed image adapter offline, independent of chat."""
+        return images.capabilities()
+
+    def generate_image(self, request: images.ImageRequest, *, approved: bool = False,
+                       free_only: bool = True, timeout: int = 120,
+                       cancel: Event | None = None) -> images.ImageResult:
+        """Submit only the reviewed request. No automatic tool execution."""
+        return images.generate(request, store=self._store, transport=self._gateway.transport,
+                               daily_limit=self._image_limit, approved=approved,
+                               free_only=free_only, timeout=timeout, cancel=cancel)
 
     def search(self, request: dict, *, tenant: str = "local") -> dict:
         """Run the same budgeted retrieval as web_search."""

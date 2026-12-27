@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — 2026-12-27
+
+- Add offline image capability discovery and explicit single PNG generation for Python and the CLI. Require a separate daily attempt limit and paid approval.
+- Parse a single image function proposal for host review. Chat never dispatches tools automatically. Keep HTTP, MCP and chat profiles unchanged.
+- Exercise the installed CLI on Linux and Windows with disabled gates and synthetic PNG responses.
+
 ## 1.6.0 — 2026-12-27
 
 - Add opt-in operator chat profiles, an offline validator and doctor, and one-shot CLI and Python dispatch. Reuse the reviewed registry, model checks and shared billing limits. No HTTP or MCP routing changes.
