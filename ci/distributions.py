@@ -96,6 +96,13 @@ def smoke(folder, ver):
                                              cwd=root, env=env)
             if not json.loads(result)["providers"]:
                 raise ValueError("Empty installed provider registry")
+            report = json.loads(subprocess.check_output(
+                [scripts / ("ai-core" + suffix), "free-models", "--provider", "openrouter", "--doctor"],
+                cwd=root, env={**env, "OPENROUTER_API_KEY": "", "AI_CORE_PORT": "invalid"}))
+            row, = report["records"]
+            if report["network_checked"] or "missing_credential" not in row["warnings"]:
+                raise ValueError("Installed offline access check failed")
+            print("Installed offline access doctor passed", flush=True)
             for db in (":memory:", str(root / "ledger.sqlite3")):
                 response = subprocess.check_output([scripts / ("ai-core-mcp" + suffix)], cwd=root,
                     env={**env, "AI_CORE_STATE_DB": db},

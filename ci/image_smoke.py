@@ -46,4 +46,7 @@ if __name__ == "__main__":
         assert all(secret not in raw for secret in (prompt, encoded, "fixture-secret"))
         path = Path(json.loads(raw)["file"])
         assert path.parent == Path(".") and path.name.startswith("image-") and path.read_bytes() == png
+        with patch("sys.stdin", io.StringIO(prompt)), patch("sys.stderr", io.StringIO()) as error:
+            assert main(args[1:] + ["--approve-paid"]) == 2
+            assert "limit" in error.getvalue() and post.call_count == 1
     print("Installed image CLI gates and synthetic dispatch passed")

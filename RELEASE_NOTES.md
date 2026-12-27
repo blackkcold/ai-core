@@ -1,22 +1,25 @@
-# AI Core v1.7.0 — Explicit image generation
+# AI Core v1.8.0 — Offline access checks
 
-## Install and check offline
+## Install and inspect
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.7.0/blackkcold_ai_core-1.7.0-py3-none-any.whl
-ai-core image capabilities
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.8.0/blackkcold_ai_core-1.8.0-py3-none-any.whl
+ai-core free-models --offline
+ai-core free-models --provider openrouter --doctor
 ```
 
 ## Included
 
-- [Generate one PNG](https://github.com/blackkcold/ai-core/blob/v1.7.0/docs/IMAGES.md) with the trusted Python Core or CLI through a single OpenAI Images adapter. This paid capability is disabled by default. It requires explicit approval, a separate positive image limit and a credential.
-- Parse an image function proposal from a compatible text model for review. Chat keeps tool calls inert. Free chat grants no image budget.
-- Exercise CLI guards and synthetic PNG dispatch on Linux and Windows. No live account, model quality or billing verification.
+- Inspect [selected access conditions](https://github.com/blackkcold/ai-core/blob/v1.8.0/docs/ACCESS.md), provider sources, data policies, review dates and quota units offline. Doctor checks credential presence without exposing values. This does not verify an account or remaining quota.
+- Keep local, public, zero-price, conditional and paid access separate. Cloudflare Workers AI appears for research only. No endpoint or automated routing was added.
+- Exercise installed offline checks and independent image quota denial on Linux and Windows. No live inference or billing verification.
 
-## Compatibility
+## Compatibility and safety
 
-HTTP, MCP, chat profiles and SDK routes are unchanged. No automatic URL downloads, arbitrary endpoints or new account requirement for existing functionality.
+The default free-models command still discovers local runtimes. Gemini 2.5 Flash was removed from suggestions after deprecation. Existing Gemini model requests remain explicit and budgeted.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.7.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.7.0/LICENSE). Prior releases and third-party material retain their original terms.
+OpenRouter calls now accept only standard client function proposals. Provider-operated tool definitions are rejected before submission because they can trigger additional remote work and charges. Remove server tools before upgrading. Existing profile, search and image entry points remain available.
+
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.8.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.8.0/LICENSE). Prior releases and third-party material retain their original terms.

@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -39,7 +39,10 @@
     "ai-core image generate",
     "aicore.Core.generate_image",
     "aicore.Core.image_capabilities",
-    "aicore.images.ImageRequest.from_tool"
+    "aicore.images.ImageRequest.from_tool",
+    "ai-core free-models --offline",
+    "ai-core free-models --doctor",
+    "aicore.access.access_catalog"
   ],
   "clients": [
     "Python",
@@ -66,7 +69,8 @@
     "CI path selection and release gate regression tests",
     "Linux and Windows offline installation from sdist and wheel, CLI, MCP and embedded search",
     "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows",
-    "Installed image CLI guards and synthetic dispatch on Linux and Windows"
+    "Installed image CLI guards and synthetic dispatch on Linux and Windows",
+    "Installed offline access doctor on Linux and Windows, plus independent image quota denial"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -103,7 +107,8 @@
     "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519",
     "Retrieval v1 events are independent of Swift H1/H2 fixtures. Evidence IDs identify selected records without verifying publisher claims.",
     "Operator profile v1 is explicit and local. No remote manifest, endpoint override, credential remapping or automatic fallback.",
-    "One metered OpenAI image route for trusted CLI and Python hosts only. Chat tool calls stay inert."
+    "One metered OpenAI image route for trusted CLI and Python hosts only. Chat tool calls stay inert.",
+    "Bundled access evidence is display-only. OpenRouter accepts client function proposals only."
   ],
   "license": "LicenseRef-MITNC-1.0",
   "release_files": [

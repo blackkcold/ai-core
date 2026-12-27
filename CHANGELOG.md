@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 — 2026-12-27
+
+- Add offline access evidence and credential diagnostics to free-models and Python. Document onboarding cases and evidence expiry. Retire the deprecated Gemini 2.5 Flash suggestion.
+- Restrict OpenRouter tools to client function proposals. Provider-operated tools may execute remotely and incur independent charges.
+- Verify installed offline diagnostics and repeated image quota denial on Linux and Windows.
+
 ## 1.7.0 — 2026-12-27
 
 - Add offline image capability discovery and explicit single PNG generation for Python and the CLI. Require a separate daily attempt limit and paid approval.

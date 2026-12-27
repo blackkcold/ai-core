@@ -67,6 +67,18 @@ def validate_chat(raw: dict) -> dict:
         raise InvalidRequest("temperature must be 0..2")
     if "tools" in raw and (not isinstance(raw["tools"], list) or len(raw["tools"]) > 32):
         raise InvalidRequest("tools must contain no more than 32 definitions")
+    if provider == "openrouter":
+        # Provider-executed server tools can incur separate fees, even with a
+        # free text model. Only relay inert client function definitions.
+        for tool in raw.get("tools", []):
+            if (not isinstance(tool, dict) or tool.get("type") != "function"
+                    or not isinstance(tool.get("function"), dict)):
+                raise InvalidRequest("OpenRouter supports client function proposals only")
+        choice = raw.get("tool_choice")
+        if choice not in (None, "none", "auto", "required") and not (
+                isinstance(choice, dict) and choice.get("type") == "function"
+                and isinstance(choice.get("function"), dict)):
+            raise InvalidRequest("unsupported OpenRouter tool choice")
     if type(raw.get("stream", False)) is not bool:
         raise InvalidRequest("stream must be boolean")
     effort = raw.get("reasoning_effort", "auto")
