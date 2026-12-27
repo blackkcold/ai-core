@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 — 2026-12-27
+
+- Add opt-in operator chat profiles, an offline validator and doctor, and one-shot CLI and Python dispatch. Reuse the reviewed registry, model checks and shared billing limits. No HTTP or MCP routing changes.
+- Add installed CLI loopback and quota checks for Linux and Windows. Local profiles refresh the model list and reject known cloud proxies. Credentials, endpoints and protocol selection remain registry-controlled.
+
 ## 1.5.1 — 2026-12-27
 
 - Publish a universal Python wheel, source distribution, SHA-256 checksums and a build record from the tested commit. Verify installed CLI, stdio MCP and embedded search on Linux and Windows, then download and compare published assets.

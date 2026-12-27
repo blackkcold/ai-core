@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from .errors import CoreError
+from .errors import CoreError, InvalidRequest
 from .generator import generate_setup
 from .registry import list_providers
 from .service import Service
@@ -52,13 +52,55 @@ def parser():
     sub.add_parser("free-models", help="Show available local and key-required free-tier models")
     bootstrap = sub.add_parser("setup-free", help="Download a small free model using installed Ollama (explicit opt-in)")
     bootstrap.add_argument("--model", default="qwen3:0.6b")
+    profile = sub.add_parser("profile", help="Use a trusted local chat profile")
+    operations = profile.add_subparsers(dest="operation", required=True)
+    operations.add_parser("example", help="Print a disabled JSON example")
+    for op in ("validate", "doctor", "chat"):
+        command = operations.add_parser(op)
+        command.add_argument("file")
+        if op == "chat":
+            prompts = command.add_mutually_exclusive_group(required=True)
+            prompts.add_argument("--prompt")
+            prompts.add_argument("--prompt-stdin", action="store_true")
     sub.add_parser("usage", help="Display local request and model usage")
     return p
+
+
+def _profile(args):
+    from . import profiles
+    from .store import Store
+
+    if args.operation == "example":
+        return {"version": 1, "id": "local-demo", "provider": "lm-studio-local",
+                "model": "replace-with-installed-id", "region": "local",
+                "enabled": False, "free_only": True, "daily_limit": 5}
+    raw = profiles.load_profile(args.file)
+    if args.operation == "validate":
+        return profiles.validate(raw)
+    settings = Settings.from_env()
+    if not settings.state_db.strip() or settings.state_db == ":memory:":
+        raise InvalidRequest("profile CLI requires a persistent AI_CORE_STATE_DB")
+    store = Store(settings.state_db)
+    try:
+        if args.operation == "doctor":
+            return profiles.doctor(raw, settings, store)
+        prompt = sys.stdin.read(262145) if args.prompt_stdin else args.prompt
+        return profiles.chat(raw, prompt, settings, store)
+    finally:
+        store.close()
 
 
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command == "profile":
+            import sqlite3
+            try:
+                value = _profile(args)
+            except (ValueError, OSError, sqlite3.Error):
+                raise InvalidRequest("invalid profile environment or state database") from None
+            print(json.dumps(value, ensure_ascii=True, indent=2))
+            return 2 if args.operation == "doctor" and not value["ready"] else 0
         if args.command == "providers":
             value = {"providers": [x.public() for x in list_providers()]}
         elif args.command == "search-providers":

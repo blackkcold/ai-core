@@ -46,6 +46,12 @@ ai-core free-models                 # local readiness + keyed free-tier options
 
 Alternatively start LM Studio's local server with a model. No local runtime/model means **chat is not available** without a provider key. Hosted free tiers such as `openrouter/free` still require an account API key and have limits. Paid cloud inference is disabled unless explicitly budgeted.
 
+## Operator profiles
+
+Run `ai-core profile example > profile.json` in a fresh directory, then
+`ai-core profile validate profile.json`. The example starts disabled.
+[Configure an exact local model, check readiness and send a single prompt](docs/PROFILES.md).
+
 ## Search
 
 Use [Search Core](docs/SEARCH_CORE.md) through Python `Core.search`, `Core.search_events` or the HTTP clients. Run `python -m examples.embedded_search` for an offline example.

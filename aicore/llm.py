@@ -448,7 +448,7 @@ class ChatGateway:
         self.copilot_cli = copilot_cli or CopilotCLIAdapter(timeout=timeout)
         self.agy_cli = agy_cli or AgyCLIAdapter(timeout=timeout)
 
-    def _prepare(self, data: dict, *, tenant: str = "local") -> dict:
+    def _prepare(self, data: dict, *, tenant: str = "local", exact_local=False) -> dict:
         if not isinstance(data, dict):
             raise InvalidRequest("chat request must be an object")
         provider, model = data.get("provider", "auto"), data.get("model", "auto")
@@ -481,9 +481,9 @@ class ChatGateway:
                 if detail.get("verified") is not True or effort not in levels:
                     raise InvalidRequest("this agy model has no cached, verified support for the requested reasoning effort; list agy models first")
         if raw["provider"] in LOCAL_PROVIDERS:
-            catalog = self.models.list(raw["provider"], tenant=tenant)
+            catalog = self.models.list(raw["provider"], tenant=tenant, refresh=exact_local)
             found = next((item for item in catalog["models"] if item["id"] == raw["model"]), None)
-            if (found is None and raw["provider"] == "ollama-local"
+            if (not exact_local and found is None and raw["provider"] == "ollama-local"
                     and ":" not in raw["model"]):
                 latest_id = raw["model"] + ":latest"
                 candidate = next((item for item in catalog["models"]
@@ -505,8 +505,11 @@ class ChatGateway:
             return self.store.reserve("llm:free", tenant, self.free_cloud_daily_limit)
         return self.store.reserve("llm:global", tenant, self.daily_limit)
 
-    def chat(self, data: dict, *, tenant: str = "local") -> dict:
-        raw = self._prepare(data, tenant=tenant)
+    def chat(self, data: dict, *, tenant: str = "local", exact_local=False) -> dict:
+        raw = self._prepare(data, tenant=tenant, exact_local=exact_local)
+        if exact_local and (raw.get("_metered_proxy") or
+                            not local_is_unmetered(raw["provider"], raw["model"])):
+            raise InvalidRequest("profile requires an unmetered local model")
         provider = raw["provider"]
         model = raw["model"]
         provider_profile = get_provider(provider)
