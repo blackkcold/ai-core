@@ -69,6 +69,40 @@ def load(path):
     return recipe
 
 
+_BUNDLE = "bundle-preview-1"
+_OPERATIONS = {"invoke": "chat.private", "search": "search.wikipedia", "image": "image.generate"}
+
+
+def bundle_example(model=None):
+    """Build a local declaration. No route or permission is enabled."""
+    recipes = [search_example(), image_example()]
+    if model is not None:
+        recipes.insert(0, example(model))
+    return {"version": _BUNDLE, "recipes": recipes}
+
+
+def _index(document):
+    if type(document) is dict and "recipes" in document:
+        recipes = document["recipes"]
+        if (document.keys() != {"version", "recipes"} or document["version"] != _BUNDLE
+                or type(recipes) is not list or not 1 <= len(recipes) <= len(_OPERATIONS)):
+            raise InvalidRequest("invalid capsule bundle")
+    else:
+        recipes = [document]
+    index = {}
+    for recipe in recipes:
+        capability = plan(recipe)["capability"]
+        if capability in index:
+            raise InvalidRequest("duplicate capsule capability")
+        index[capability] = recipe
+    return index
+
+
+def load_bundle(path):
+    """Validate the entire local file once. Also accepts one preview-1 recipe."""
+    return _index(_load_document(path))
+
+
 class _Stopped(Exception):
     pass
 
@@ -189,15 +223,17 @@ def command(args):
         return search_example(args.limit)
     if args.operation == "example":
         return example(args.model, args.max_output)
-    recipe = load(args.file)
+    if args.operation == "bundle-example":
+        return bundle_example(args.model)
+    document = _load_document(args.file)
     if args.operation in ("plan", "doctor"):
-        return plan(recipe)
-    if args.operation == "image":
-        image_plan(recipe)
-    elif args.operation == "search":
-        search_plan(recipe)
-    else:
-        _chat_plan(recipe)
+        if type(document) is dict and "recipes" in document:
+            return {"version": _BUNDLE, "requests": 0,
+                    "capabilities": {key: plan(value) for key, value in _index(document).items()}}
+        return plan(document)
+    recipe = _index(document).get(_OPERATIONS[args.operation])
+    if recipe is None:
+        raise InvalidRequest("requested capability is absent from this file")
     path = os.getenv("AI_CORE_STATE_DB", Settings().state_db)
     if not path.strip() or path == ":memory:":
         raise InvalidRequest("capsule requires durable local state")

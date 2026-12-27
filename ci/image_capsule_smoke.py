@@ -78,8 +78,11 @@ def check(root, cli, kind, png):
         r = execute(sys.executable, "-c", EMBED)
     else:
         recipe = execute(cli, "capsule", "image-example")
-        (root / "recipe.json").write_text(json.dumps(recipe), encoding="utf-8-sig")
+        document = execute(cli, "capsule", "bundle-example") if kind == "bundle" else recipe
+        (root / "recipe.json").write_text(json.dumps(document), encoding="utf-8-sig")
         plan = execute(cli, "capsule", "doctor", "recipe.json")
+        if kind == "bundle":
+            plan = plan["capabilities"]["image.generate"]
         assert plan["requests"] == 0 and plan["candidate"]["cost"] == "metered"
         assert not (root / "state.db").exists() and not (root / "attempts").exists()
         args = [cli, "capsule", "image", "recipe.json", "--provider", recipe["provider"],
@@ -91,7 +94,7 @@ def check(root, cli, kind, png):
     elapsed = perf_counter() - start
     assert r["status"] == "completed" and r["requests"] == 1 and r["price"] is None
     assert (root / "attempts").read_bytes() == b"x"
-    if kind == "cli":
+    if kind in ("cli", "bundle"):
         assert execute(*args, "blocked", code=2) is None
         assert execute(*args, "job", "--approve-paid", code=2)["receipt"]["status"] == "duplicate"
         env["FAIL_WRITE"] = "1"
@@ -106,6 +109,6 @@ def check(root, cli, kind, png):
 if __name__ == "__main__":
     import runpy
     png = runpy.run_path(str(Path(__file__).with_name("image_smoke.py")))["fixture"]()
-    for kind in ("cli", "python"):
+    for kind in ("cli", "python", "bundle"):
         with tempfile.TemporaryDirectory() as work:
             check(Path(work), sys.argv[1], kind, png)

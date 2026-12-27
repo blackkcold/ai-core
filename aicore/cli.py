@@ -21,6 +21,9 @@ def parser():
     example = commands.add_parser("example", allow_abbrev=False)
     example.add_argument("--model", required=True)
     example.add_argument("--max-output", type=int, default=64)
+    bundle = commands.add_parser("bundle-example", allow_abbrev=False,
+                                 help="Declare search and image, plus private chat with --model")
+    bundle.add_argument("--model", help="Exact local Ollama tag")
     commands.add_parser("image-example", allow_abbrev=False)
     picture = commands.add_parser("image", allow_abbrev=False)
     picture.add_argument("file")

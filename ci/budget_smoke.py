@@ -44,7 +44,7 @@ def run(op, *args, code=0):
 
 def check_capsules(server):
     # The optional example path opts the standalone lab into the Node check.
-    kinds = ["cli", "embedded"]
+    kinds = ["cli", "embedded", "bundle"]
     if len(sys.argv) == 3:
         kinds.append("node")
     for kind in kinds:
@@ -62,8 +62,15 @@ def check_capsules(server):
 
             if kind != "embedded":
                 recipe = cli("capsule", "example", "--model", "fixture:latest", "--max-output", "4")
+                if kind == "bundle":
+                    bundle = cli("capsule", "bundle-example", "--model", "fixture:latest")
+                    bundle["recipes"][0] = recipe
+                    recipe = bundle
                 Path(root, "recipe.json").write_text(json.dumps(recipe), encoding="utf-8-sig")
-                assert cli("capsule", "doctor", "recipe.json")["availability"] == "unknown"
+                plan = cli("capsule", "doctor", "recipe.json")
+                if kind == "bundle":
+                    plan = plan["capabilities"]["chat.private"]
+                assert plan["availability"] == "unknown"
                 assert not Path(root, "demo.db").exists()
                 cli("budget", "configure", "--project", "demo", "--model", "fixture:latest",
                     "--ceiling", "10", "--max-output", "4")
