@@ -1,7 +1,7 @@
 {
   "name": "AI Core",
-  "version": "1.4.0",
-  "release_date": "2026-12-24",
+  "version": "1.5.0",
+  "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
     "model": 26,
@@ -16,6 +16,7 @@
     "/v1/models",
     "/v1/models/reference",
     "/v1/tools/web_search",
+    "/v1/tools/web_search/events",
     "/v1/tools/web_fetch",
     "/v1/chat/completions",
     "/v1/usage",
@@ -25,7 +26,10 @@
     "aicore.Core.chat",
     "aicore.Core.stream",
     "aicore.Core.models",
-    "aicore.catalog_snapshot.SignedCatalog"
+    "aicore.catalog_snapshot.SignedCatalog",
+    "aicore.Core.search",
+    "aicore.Core.search_events",
+    "aicore.client.AICoreClient.search_events"
   ],
   "clients": [
     "Python",
@@ -46,7 +50,10 @@
     "Offline MCP free search contract fixtures",
     "Offline search harness C0 contract fixtures",
     "Command Code session contract (HTTP/MCP/CLI/embedded; offline)",
-    "Ed25519 signed catalog rollback and concurrent refresh fixtures"
+    "Ed25519 signed catalog rollback and concurrent refresh fixtures",
+    "Legacy HTTP and MCP stdio search with mock upstream",
+    "Python and TypeScript retrieval v1 replay",
+    "CI path selection and release gate regression tests"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -71,7 +78,7 @@
   "notes": [
     "Cloud vendor live authentication and paid billing are not tested without credentials",
     "Free hosted You.com MCP is evaluation-tier and provider quota can change",
-    "25 provider profiles are not all live verified or fully feature compatible",
+    "26 model provider profiles are not all live verified or fully feature compatible",
     "The agy provider uses isolated official Antigravity CLI sign-in and is separate from the Gemini API key route",
     "Model compatibility and reasoning controls vary by provider, model, account and CLI version",
     "Downstream business repositories are unchanged",
@@ -79,6 +86,8 @@
     "Optional AICoreSearch SwiftPM module is an embeddable source library with no standalone HTTP API; the legacy single-file Swift client remains separate",
     "Search harness C0 fixtures verify deterministic contract and rejection behavior, not live model/search quality or UI integration",
     "Command Code Chat Completions only, direct official Provider API with canonical session header; Responses, Messages, image generation and System One not implemented by this adapter",
-    "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519"
-  ]
+    "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519",
+    "Retrieval v1 events are independent of Swift H1/H2 fixtures. Evidence IDs identify selected records without verifying publisher claims."
+  ],
+  "license": "LicenseRef-MITNC-1.0"
 }
