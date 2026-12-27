@@ -46,6 +46,14 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 也可以使用已启动并加载模型的 LM Studio。**未安装本地推理服务和模型时，无法保证无 Key 的在线大模型调用**。OpenRouter 等云端免费模型仍需要账户 Key；付费云模型默认关闭。
 
+## 本地模型配置
+
+在新目录的 UTF-8 终端运行 `ai-core profile example > profile.json`。
+Windows PowerShell 5.1 请使用 `ai-core profile example | Set-Content -Encoding utf8 profile.json`。
+然后用
+`ai-core profile validate profile.json` 离线校验。示例默认关闭。
+[指定本地模型、检查额度并进行单次调用](docs/PROFILES.md)。
+
 ## 搜索
 
 可用 Python `Core.search`、`Core.search_events` 或 HTTP 客户端接入[搜索内核](docs/SEARCH_CORE.md)。运行 `python -m examples.embedded_search` 可离线体验。

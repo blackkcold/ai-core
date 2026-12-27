@@ -26,8 +26,9 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 class Transport:
-    def __init__(self):
-        self._opener = urllib.request.build_opener(_NoRedirect())
+    def __init__(self, *, use_proxy: bool = True):
+        handlers = [] if use_proxy else [urllib.request.ProxyHandler({})]
+        self._opener = urllib.request.build_opener(_NoRedirect(), *handlers)
 
     def open(self, method: str, url: str, *, headers: dict | None = None,
              body: dict | None = None, timeout: int = 20):

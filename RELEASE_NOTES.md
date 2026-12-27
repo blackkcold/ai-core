@@ -1,24 +1,25 @@
-# AI Core v1.5.1 — Installable Python distributions
+# AI Core v1.6.0 — Operator chat profiles
 
-## Install
+## Install and check
 
-With Python 3.11 or newer in a virtual environment, run this command on Windows, Linux or macOS.
+With Python 3.11 or newer in a virtual environment, run the following in a fresh directory using a UTF-8 shell. On Windows PowerShell 5.1 replace the second command with `ai-core profile example | Set-Content -Encoding utf8 profile.json`.
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.5.1/blackkcold_ai_core-1.5.1-py3-none-any.whl
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.6.0/blackkcold_ai_core-1.6.0-py3-none-any.whl
+ai-core profile example > profile.json
+ai-core profile validate profile.json
 ```
 
-Run `ai-core search-providers` to check the local registry without making a provider call. The optional signed catalog verifier still requires the signed-catalog extra.
+The example starts disabled. [Configure a local model and run doctor](https://github.com/blackkcold/ai-core/blob/v1.6.0/docs/PROFILES.md) before sending a prompt. Validation and doctor do not call providers.
 
-## What's changed
+## Included
 
-- This release adds a universal Python wheel, a Python source distribution, BUILD.json and SHA256SUMS. Linux and Windows test installation, CLI, MCP and in-process search with synthetic records. Release CI downloads the published files for comparison.
-- Build metadata now uses the SPDX expression `LicenseRef-MITNC-1.0` and includes the original LICENSE. Building from source requires setuptools 77.0.3 or later.
-- Fix service startup with explicit SQLite `:memory:` on Windows. That setting now uses a transient ledger across platforms. For production, keep a durable state path to preserve quotas between restarts.
-- Existing search, chat, gateway and SwiftPM interfaces and budget defaults are unchanged. No provider account, new runtime dependency or production deployment is required.
+- Use one local JSON file with the CLI or Python to select a provider, exact model, region and attempt budget for a single text turn. A trusted compatible local server can implement the existing LM Studio interface.
+- The registry controls endpoints, protocols and environment credential references. Profile quotas supplement existing global limits. Metered inference remains off by default.
+- Linux and Windows exercise the installed CLI with a synthetic loopback server. This checks behavior without evaluating live provider access or model quality.
 
-## Verification and rollback
+## Compatibility and verification
 
-[Check the downloaded files or reinstall a prior version](https://github.com/blackkcold/ai-core/blob/v1.5.1/docs/DISTRIBUTIONS.md). SHA-256 checks file integrity. The build record identifies the source commit and workflow run. Neither is a digital signature or independent attestation.
+There is no automatic profile discovery, new HTTP or MCP route, arbitrary endpoint override, external plugin or account requirement for local use. Server operators must verify that their local process does not relay requests to paid services. Existing clients and SwiftPM remain available.
 
-[MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.5.1/LICENSE) applies to original project material. Earlier releases and independently licensed components retain their own terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.6.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.6.0/LICENSE). Earlier releases and third-party material retain their original terms.

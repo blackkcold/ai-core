@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -29,7 +29,12 @@
     "aicore.catalog_snapshot.SignedCatalog",
     "aicore.Core.search",
     "aicore.Core.search_events",
-    "aicore.client.AICoreClient.search_events"
+    "aicore.client.AICoreClient.search_events",
+    "ai-core profile example",
+    "ai-core profile validate",
+    "ai-core profile doctor",
+    "ai-core profile chat",
+    "aicore.profiles.chat"
   ],
   "clients": [
     "Python",
@@ -54,7 +59,8 @@
     "Legacy HTTP and MCP stdio search with mock upstream",
     "Python and TypeScript retrieval v1 replay",
     "CI path selection and release gate regression tests",
-    "Linux and Windows offline installation from sdist and wheel, CLI, MCP and embedded search"
+    "Linux and Windows offline installation from sdist and wheel, CLI, MCP and embedded search",
+    "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -88,7 +94,8 @@
     "Search harness C0 fixtures verify deterministic contract and rejection behavior, not live model/search quality or UI integration",
     "Command Code Chat Completions only, direct official Provider API with canonical session header; Responses, Messages, image generation and System One not implemented by this adapter",
     "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519",
-    "Retrieval v1 events are independent of Swift H1/H2 fixtures. Evidence IDs identify selected records without verifying publisher claims."
+    "Retrieval v1 events are independent of Swift H1/H2 fixtures. Evidence IDs identify selected records without verifying publisher claims.",
+    "Operator profile v1 is explicit and local. No remote manifest, endpoint override, credential remapping or automatic fallback."
   ],
   "license": "LicenseRef-MITNC-1.0",
   "release_files": [

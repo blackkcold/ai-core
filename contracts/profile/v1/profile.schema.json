@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI Core operator chat profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "id", "provider", "model", "region", "enabled", "free_only", "daily_limit"],
+  "properties": {
+    "version": {"type": "integer", "const": 1},
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$"},
+    "provider": {"enum": ["lm-studio-local", "ollama-local", "openai", "deepseek", "openrouter"]},
+    "model": {"type": "string", "pattern": "^[a-zA-Z0-9_./:+-]{1,180}$"},
+    "region": {"enum": ["local", "global"]},
+    "enabled": {"type": "boolean"},
+    "free_only": {"type": "boolean"},
+    "daily_limit": {"type": "integer", "minimum": 0, "maximum": 10000}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"provider": {"enum": ["lm-studio-local", "ollama-local"]}}},
+      "then": {"properties": {"region": {"const": "local"}}},
+      "else": {"properties": {"region": {"const": "global"}}}
+    },
+    {
+      "if": {"properties": {"free_only": {"const": true}}},
+      "then": {"anyOf": [
+        {"properties": {"provider": {"enum": ["lm-studio-local", "ollama-local"]}}},
+        {"properties": {"provider": {"const": "openrouter"}, "model": {"const": "openrouter/free"}}}
+      ]}
+    }
+  ]
+}
