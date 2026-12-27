@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "revision": 1,
+  "units_per_rate": {
+    "input": 1000000,
+    "output": 1000000,
+    "cache_read": 1000000,
+    "cache_write": 1000000,
+    "reasoning": 1000000,
+    "requests": 1,
+    "images": 1,
+    "tools": 1
+  },
+  "rows": [
+    {
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "capability": "chat",
+      "tier": "standard",
+      "region": "global",
+      "currency": "USD",
+      "effective_from": "2026-12-27",
+      "expires": "2027-01-26",
+      "verified_at": "2026-12-27",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "min_input": 0,
+      "max_input": 272000,
+      "rates": {
+        "input": "2",
+        "output": "10",
+        "cache_read": "0.10",
+        "cache_write": null,
+        "reasoning": null,
+        "requests": null,
+        "images": null,
+        "tools": null
+      }
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-6.2-sol",
+      "capability": "chat",
+      "tier": "standard",
+      "region": "global",
+      "currency": "USD",
+      "effective_from": "2026-12-27",
+      "expires": "2027-01-26",
+      "verified_at": "2026-12-27",
+      "source": "https://developers.openai.com/api/docs/pricing",
+      "min_input": 272001,
+      "max_input": null,
+      "rates": {
+        "input": "4",
+        "output": "15",
+        "cache_read": "0.20",
+        "cache_write": null,
+        "reasoning": null,
+        "requests": null,
+        "images": null,
+        "tools": null
+      }
+    },
+    {
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "capability": "chat",
+      "tier": "peak",
+      "region": "global",
+      "currency": "USD",
+      "effective_from": "2026-12-27",
+      "expires": "2027-01-26",
+      "verified_at": "2026-12-27",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "min_input": 0,
+      "max_input": null,
+      "rates": {
+        "input": "0.30",
+        "output": "1.20",
+        "cache_read": "0.006",
+        "cache_write": null,
+        "reasoning": null,
+        "requests": null,
+        "images": null,
+        "tools": null
+      }
+    },
+    {
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "capability": "chat",
+      "tier": "off-peak",
+      "region": "global",
+      "currency": "USD",
+      "effective_from": "2026-12-27",
+      "expires": "2027-01-26",
+      "verified_at": "2026-12-27",
+      "source": "https://api-docs.deepseek.com/quick_start/pricing",
+      "min_input": 0,
+      "max_input": null,
+      "rates": {
+        "input": "0.15",
+        "output": "0.60",
+        "cache_read": "0.003",
+        "cache_write": null,
+        "reasoning": null,
+        "requests": null,
+        "images": null,
+        "tools": null
+      }
+    }
+  ]
+}

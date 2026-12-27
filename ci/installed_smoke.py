@@ -23,6 +23,19 @@ if __name__ == "__main__":
         Path(__file__).resolve().parents[1] / "LICENSE").read_text(encoding="utf-8")
     assert aicore.list_providers() and list_search_providers()
     assert (Path(aicore.__file__).parent / "model_catalog.json").is_file()
+    from aicore.billing import ShadowLedger, read_usage
+    from aicore.pricing import Route
+    from aicore.store import Store
+    path = Path("shadow-" + sys.argv[1] + ".db")
+    store = Store(str(path))
+    try:
+        ledger = ShadowLedger(store)
+        if ledger.begin("demo", "one", Route("openai", "fixture", "standard")):
+            ledger.finish("demo", "one", "cancelled")
+        assert read_usage(path, "demo")[0]["outcome"]["estimate"]["amount"] is None
+        assert not read_usage(path, "other")
+    finally:
+        store.close()
     with aicore.Core(aicore.Settings(state_db=":memory:"), transport=Offline()) as core:
         request = {"provider": "wikipedia", "query": "offline"}
         assert list(core.search_events(request))[-1]["result"]["hits"][0]["title"] == "Offline"

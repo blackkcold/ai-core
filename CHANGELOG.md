@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0 — 2026-12-27
+
+- Add offline decimal quotes for reviewed OpenAI and DeepSeek text rates, with explicit windows and unknown outcomes.
+- Add opt-in project shadow events with frozen price rows and separate provider reports. Keep dispatch and quotas unchanged.
+- Add an explicit, bounded OpenRouter text metadata refresh for local review. Candidate rates never enter quotes automatically.
+
 ## 1.8.0 — 2026-12-27
 
 - Add offline access evidence and credential diagnostics to free-models and Python. Document onboarding cases and evidence expiry. Retire the deprecated Gemini 2.5 Flash suggestion.

@@ -16,6 +16,22 @@ from .search import list_search_providers
 def parser():
     p = argparse.ArgumentParser(prog="ai-core", description="Shared AI provider and search toolkit")
     sub = p.add_subparsers(dest="command", required=True)
+    from .pricing import UNITS
+    pricing = sub.add_parser("pricing", help="Offline quotes and explicit public candidate refresh")
+    price = pricing.add_subparsers(dest="operation", required=True)
+    price.add_parser("list", help="Reviewed rates, including expired entries")
+    price.add_parser("refresh", help="Attempt one public OpenRouter text metadata GET if due")
+    price.add_parser("candidates", help="Show unreviewed local observations")
+    quote = price.add_parser("quote", help="Estimate a fully specified usage breakdown")
+    for field in ("provider", "model", "tier"):
+        quote.add_argument("--" + field, required=True)
+    for field, default in (("capability", "chat"), ("region", "global"), ("currency", "USD")):
+        quote.add_argument("--" + field, default=default)
+    for field in UNITS:
+        quote.add_argument("--" + field.replace("_", "-"), type=int)
+    billing = sub.add_parser("billing", help="Local shadow ledger, no charges")
+    usage = billing.add_subparsers(dest="operation", required=True).add_parser("usage")
+    usage.add_argument("--tenant", required=True)
     sub.add_parser("serve", help="Start local HTTP gateway")
     sub.add_parser("mcp", help="Run JSON-RPC MCP stdio server")
     sub.add_parser("providers", help="List LLM providers")
@@ -77,6 +93,39 @@ def parser():
     return p
 
 
+def _pricing(args):
+    import os
+    import sqlite3
+    from datetime import datetime, timezone
+    from .pricing import UNITS, Route, pricebook, quote
+    from .billing import read_usage
+    from .price_discovery import candidates, refresh
+    from .store import Store
+
+    if args.operation == "list":
+        return {**pricebook(), "units_per_rate": UNITS, "authoritative": False,
+                "as_of": datetime.now(timezone.utc).date().isoformat()}
+    if args.operation == "quote":
+        route = Route(args.provider, args.model, args.tier, args.capability, args.region, args.currency)
+        return quote(route, {k: getattr(args, k) for k in UNITS if getattr(args, k) is not None})
+    path = os.getenv("AI_CORE_STATE_DB", Settings().state_db)
+    if not path.strip() or path == ":memory:":
+        raise InvalidRequest("use persistent state for this command")
+    try:
+        if args.operation == "usage":
+            return {"tenant": args.tenant, "latest_100": read_usage(path, args.tenant),
+                    "scope": "explicit shadow events only"}
+        store = Store(path)
+        try:
+            if args.operation == "refresh":
+                return refresh(store)
+            return candidates(store) or {"status": "empty", "requests": 0}
+        finally:
+            store.close()
+    except (OSError, sqlite3.Error):
+        raise InvalidRequest("cannot access local pricing state") from None
+
+
 def _image(args):
     import os
     from pathlib import Path
@@ -133,6 +182,10 @@ def _profile(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command in ("pricing", "billing"):
+            result = _pricing(args)
+            print(json.dumps(result, indent=2))
+            return 2 if result.get("status") in ("rejected", "unknown", "superseded") else 0
         if args.command == "free-models" and (args.offline or args.doctor or args.provider is not None):
             from .access import access_catalog
             print(json.dumps(access_catalog(args.provider, doctor=args.doctor), indent=2))

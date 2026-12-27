@@ -1,0 +1,9 @@
+{
+  "total_count": 2,
+  "links": {"next": null},
+  "data": [
+    {"id": "fixture/text", "context_length": 8192,
+     "pricing": {"prompt": "0.000001", "completion": "0.000002", "input_cache_write": "0.0000000416666666666667"}},
+    {"id": "fixture/router", "pricing": {"prompt": "-1", "completion": "-1"}}
+  ]
+}

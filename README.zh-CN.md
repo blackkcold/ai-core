@@ -50,6 +50,10 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 `ai-core free-models --provider openrouter --doctor` 离线检查凭据是否设置及资料时效。
 这两条命令都不会发出推理请求，也不能确认账户资格或剩余额度。
 
+## 离线报价与影子核算
+
+运行 `ai-core pricing list` 查看复核过的价格。[接入指南](docs/PRICING.md) 包含报价、按项目记录影子用量及可选的 OpenRouter 批量刷新。报价不联网，不扣款。现有请求不会自动写入影子账本。
+
 ## 图片生成
 
 运行 `ai-core image capabilities` 离线查看支持范围。生图默认关闭，仅限 Python 和命令行。

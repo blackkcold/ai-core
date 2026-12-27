@@ -1,0 +1,140 @@
+# Offline prices and shadow usage
+
+This release adds trusted Python and CLI tools. It does not charge users,
+move funds, enable providers or change dispatch limits. No HTTP or MCP
+billing surface exists. Access evidence describes eligibility separately.
+Neither the signed model display catalog nor discovery controls prices.
+
+## Quote without a network connection
+
+```sh
+ai-core pricing list
+ai-core pricing quote --provider openai --model gpt-6.2-sol --tier standard --input 1000 --cache-read 100 --cache-write 0 --output 100
+ai-core billing usage --tenant demo
+```
+
+Revision 1 estimates USD 0.00281 for the example during its review window.
+900 uncached input tokens cost 0.0018, 100 cached tokens cost 0.00001 and
+100 output tokens cost 0.001. Quotes outside the window return unknown with
+null amount and exit 2. The list includes historical windows. Check
+effective_from (inclusive) and expires (exclusive) against as_of in UTC.
+
+[PriceBook v1](../aicore/pricebook.json) has an integer revision, explicit
+units_per_rate and rows validated by [pricing.py](../aicore/pricing.py).
+Prices use decimal strings per million tokens or per request, image or
+tool invocation. Usage uses nonnegative integers up to 10^12 per meter.
+The calculation uses 64 decimal digits with no invoice rounding. A rate
+has at most 12 integer and 18 fractional digits. Unknown rates are null.
+
+Match provider, exact model, capability, tier, region and currency. No alias
+or FX conversion. Initial coverage is global USD text chat only. No account
+discounts, regional overrides, multimodal tokens or composite fees are inferred.
+The review window starts on the project's verification date, not a claim about
+historical vendor pricing. Refresh by reviewing official sources, appending
+nonoverlapping intervals and incrementing revision in a tested PR. Never extend
+a window solely because the model ID still exists.
+
+- [OpenAI pricing](https://developers.openai.com/api/docs/pricing) lists standard
+  rates for gpt-6.2-sol. More than 272000 input tokens including cached tokens
+  selects the long rate for the whole request. The two cache write durations
+  have different rates so the generic cache_write meter remains unpriced.
+- [DeepSeek pricing](https://api-docs.deepseek.com/quick_start/pricing) lists
+  deepseek-flash peak and off-peak rates. Supply the actual tier. Weekday UTC
+  windows have Chinese public holiday exceptions. Do not guess from local time.
+- Chat requires input, output, cache_read and cache_write. Input includes both
+  disjoint cache subsets. Output includes any separately reported reasoning
+  subset. Declare an optional meter only when it applies. When separately
+  rated reasoning is known, include its count in output and also in reasoning.
+  Unknown splits must remain unresolved. Never conflate a storage duration,
+  token count and cache write. A positive unpriced meter prevents a total.
+  Requests, tools and images are supported dimensions with synthetic tests.
+  No official image or tool rate has been enabled.
+
+## Trusted integration
+
+Shadow events are opt-in. Existing chat, stream, image, HTTP and MCP paths
+do not automatically create them. Use a trusted tenant and opaque event ID.
+Only pass the supported counters. Never use prompts, credentials, account
+numbers or provider payloads as identifiers. Use one durable AI_CORE_STATE_DB.
+The following example simulates a terminal report without calling a model.
+
+```python
+from aicore import Settings
+from aicore.billing import ShadowLedger
+from aicore.pricing import Route
+from aicore.store import Store
+
+store = Store(Settings.from_env().state_db)
+try:
+    ledger = ShadowLedger(store)
+    route = Route("openai", "gpt-6.2-sol", "standard")
+    if ledger.begin("demo", "example-001", route):
+        usage = dict(input=1000, output=100, cache_read=100, cache_write=0)
+        print(ledger.finish("demo", "example-001", "success", usage))
+finally:
+    store.close()
+```
+
+Begin before dispatch to freeze eligible price rows and revision. False
+means the same tenant already registered the event. Do not dispatch again.
+Finish once with success, failed or cancelled. Repeating an identical outcome
+is safe. Conflicting repeats fail. Unfinished events remain pending. For
+streaming use terminal totals once, never sum cumulative chunks. On missing
+terminal usage omit usage. Partial or failed work does not imply zero cost.
+An optional reported_usd decimal string records an explicit provider-reported
+USD amount separately. Neither value is authoritative. Only reconciliation
+with a real invoice could establish final spend.
+
+The local usage command reads the newest 100 events for the requested
+tenant. It is not an authentication boundary. Restrict database access
+to trusted operators. Historical llm_usage lacks frozen prices and complete
+counter splits. No backfill or balance changes occur.
+
+## Low-request discovery and daily review
+
+An operator can run the following from a daily maintenance job with a fixed
+database path. No schedule or vendor account is provisioned by the package.
+
+```sh
+ai-core pricing refresh
+ai-core pricing candidates
+```
+
+Only refresh can send a request. The [OpenRouter metadata API](https://openrouter.ai/docs/api_reference/models)
+provides a public bulk list. One HTTP GET at most per rolling 24 hours per
+shared database, reserved transactionally before I/O. Multiple databases
+do not coordinate. The fixed request selects text output and limit 1000.
+A full page, next link, count mismatch, duplicate identity, error, oversized
+body or conflicting schema rejects the update. No pagination follow-up.
+Coverage excludes other modalities. Failures retain the previous snapshot
+and back off for 1, 2 then 4 days. Rejected refresh exits 2. A deferred run
+spends no request. Inspect stale and checked even on a successful command.
+ETag and Last-Modified are reused when available. A 304 still costs one GET.
+A normalized SHA-256 digest detects identical observations without validators.
+The digest is not a signature.
+
+[Candidate units](https://openrouter.ai/docs/guides/overview/models) are USD
+per token or request, unlike the reviewed per-million rates. Context length
+is in tokens. Candidate strings preserve up to 32 fractional digits.
+Missing prices and dynamic router sentinel -1 become null. Explicit zero
+in one dimension never grants free access. Check added, changed and missing
+IDs against the provider's official terms before proposing a reviewed update.
+A disappearance is not proof of retirement. Do not republish raw catalogs.
+No remote URL, auth binding, price file or code can be supplied via the CLI.
+
+[OpenAI model listing](https://developers.openai.com/api/reference/resources/models/methods/list)
+requires authorization. [DeepSeek models](https://api-docs.deepseek.com/api/list-models/)
+and [Gemini model metadata](https://ai.google.dev/api/models) do not replace
+[Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) or other official
+price sheets. Existing per-tenant, credential and region model caches remain
+separate. No account model scans, community price overrides or private feeds.
+
+## Next steps and rollback
+
+[New API's reservation lifecycle](https://docs.newapi.pro/zh/docs/guide/console/settings/rate-settings)
+informs the roadmap. This independent implementation stops at shadow events.
+Next simulate transactional reservations and settlement deltas with synthetic
+credits, then test invoice reconciliation. Enforcing budgets requires explicit
+approval. Payments and resale are separate decisions. To roll back, stop the
+maintenance job and shadow writers and reinstall v1.8.0. Its existing tables
+are unchanged. Preserve the database for audit.
