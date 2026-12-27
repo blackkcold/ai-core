@@ -29,10 +29,12 @@ class UpstreamError(CoreError):
     status = 502
     code = "upstream_error"
 
-    def __init__(self, status_code: int, retry_after: int | None = None):
+    def __init__(self, status_code: int, retry_after: int | None = None, *,
+                 retry_at: int | None = None):
         super().__init__("upstream request failed (HTTP " + str(status_code) + ")")
         self.status_code = status_code
         self.retry_after = retry_after
+        self.retry_at = retry_at
 
 
 class InvalidRequest(CoreError):

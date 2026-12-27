@@ -5,19 +5,48 @@ keys or live requests. Upstream response bodies are never included in errors.
 """
 from __future__ import annotations
 
-import json
+import calendar
 import gzip
 import io
+import json
+import re
 import socket
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 from .errors import InvalidRequest, ProviderUnavailable, UpstreamError
 from . import __version__
 
 MAX_RESPONSE_BYTES = 2_000_000
+
+
+def _retry_after(value: str) -> tuple[int | None, int | None]:
+    """Return delay and optional absolute HTTP deadline. Bound conversion before int()."""
+    value = value.strip(" \t")
+    if value.isascii() and value.isdecimal():
+        digits = value.lstrip("0") or "0"
+        maximum = (1 << 63) - 1
+        return (maximum if len(digits) > 19 else min(int(digits), maximum)), None
+    # Restrict the permissive mail parser to HTTP-date shapes (RFC 9110 §5.6.7).
+    if not re.fullmatch(
+            r"(?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT"
+            r"|(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), [0-9]{2}-[A-Za-z]{3}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT"
+            r"|(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) [A-Za-z]{3} [ 0-9][0-9] [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4})", value):
+        return None, None
+    try:
+        date = parsedate_to_datetime(value)
+        now = int(time.time())
+        if "-" in value:
+            year = time.gmtime(now).tm_year
+            date = date.replace(year=year + 50 - (year + 50 - date.year) % 100)
+        deadline = calendar.timegm(date.utctimetuple())
+        return max(0, deadline - now), deadline
+    except (ValueError, OverflowError, TypeError):
+        return None, None
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -54,9 +83,9 @@ class Transport:
             return self._opener.open(request, timeout=timeout)
         except urllib.error.HTTPError as exc:
             retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
-            retry = min(3600, max(0, int(retry_after))) if retry_after.isdigit() else None
+            retry, deadline = _retry_after(retry_after)
             exc.close()
-            raise UpstreamError(exc.code, retry_after=retry) from None
+            raise UpstreamError(exc.code, retry_after=retry, retry_at=deadline) from None
         except (socket.timeout, TimeoutError, urllib.error.URLError, OSError):
             raise ProviderUnavailable("upstream connection failed") from None
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1 — 2026-12-27
+
+- Respect dated and long Retry-After values across search projects sharing SQLite. Recheck before quota reservation and keep the longest provider cooldown.
+
 ## 1.16.0 — 2026-12-27
 
 - Add a trusted image capsule with inert chat proposals, explicit paid review, durable dispatch IDs and separate image receipts. Reuse the existing metered route and daily image counter.

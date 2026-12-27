@@ -17,7 +17,7 @@ from .search_evidence import merge_hits
 from .search_providers import (DEFAULT_ORDER, RECENCY_DAYS, SEARCH_PROVIDERS,
                                _call, _filter_recency, _hits, list_search_providers)
 from .settings import Settings
-from .store import Store
+from .store import ProviderCoolingDown, Store
 from .transport import Transport
 
 
@@ -221,12 +221,22 @@ class SearchRouter:
                 with self._slot(control):
                     attempt = self.store.reserve(
                         provider, tenant, self.settings.search_daily_limits[provider],
-                        self.settings.search_monthly_limits.get(provider))
+                        self.settings.search_monthly_limits.get(provider), _check_cooldown=True)
                     attempted += 1
                     try:
                         timeout = control.check(self.settings.timeout_seconds)
                         hits = _call(provider, q, key, self.transport, timeout)
                         control.check(1)
+                    except UpstreamError as exc:
+                        # Publish before releasing this slot. Already dispatched
+                        # calls may finish out of order on other connections.
+                        if exc.status_code >= 400:
+                            fallback = {402: 86400, 429: 60}.get(exc.status_code, 30)
+                            if exc.retry_after:
+                                self.store.set_cooldown(provider, exc.retry_after, until=exc.retry_at)
+                            else:
+                                self.store.set_cooldown(provider, fallback)
+                        raise
                     except (SearchTimeout, SearchCancelled) as exc:
                         self.store.finish(attempt, exc.code)
                         raise
@@ -244,12 +254,9 @@ class SearchRouter:
             except UpstreamError as exc:
                 self.store.finish(attempt, "http_" + str(exc.status_code))
                 failures.append({"provider": provider, "reason": "http_" + str(exc.status_code)})
-                if exc.status_code == 402:
-                    self.store.set_cooldown(provider, exc.retry_after or 86400)
-                elif exc.status_code == 429:
-                    self.store.set_cooldown(provider, exc.retry_after or 60)
-                elif 400 <= exc.status_code < 500 or exc.status_code >= 500:
-                    self.store.set_cooldown(provider, exc.retry_after or 30)
+            except ProviderCoolingDown:
+                failures.append({"provider": provider, "reason": "cooldown"})
+                continue
             except ProviderUnavailable as exc:
                 self.store.finish(attempt, "error")
                 failures.append({"provider": provider, "reason": exc.code})
