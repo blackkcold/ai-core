@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import json
 import re
 
+from . import budget_index
 from .errors import BudgetExceeded, InvalidRequest
 from .free import local_is_unmetered
 from .llm import ChatGateway, MODEL_PATTERN
@@ -39,6 +40,12 @@ class ProjectBudget:
         self._project = identifier(project)
         self.store = store
         with self._transaction() as db:
+            # Never silently replace missing source tables in a migrated database.
+            tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if {"virtual_projects", "virtual_events", "virtual_limits"} & tables:
+                budget_index.check({"virtual_projects", "virtual_events"} <= tables)
+            if "virtual_totals" in tables or "virtual_open" in tables:
+                budget_index.check({"virtual_projects", "virtual_events", "virtual_limits"} <= tables)
             db.execute("""CREATE TABLE IF NOT EXISTS virtual_projects(
                 project TEXT PRIMARY KEY, model TEXT NOT NULL, unit TEXT NOT NULL,
                 ceiling INTEGER NOT NULL, max_output INTEGER NOT NULL)""")
@@ -50,15 +57,17 @@ class ProjectBudget:
                 op TEXT NOT NULL, held INTEGER NOT NULL, used INTEGER NOT NULL,
                 reported INTEGER, at INTEGER NOT NULL, UNIQUE(project,attempt,op))""")
 
+            budget_index.install(db)
+
     @property
     def project(self):
         return self._project
 
     @contextmanager
-    def _transaction(self):
+    def _transaction(self, *, read=False):
         with self.store.lock:
             db = self.store.db
-            db.execute("BEGIN IMMEDIATE")
+            db.execute("BEGIN" if read else "BEGIN IMMEDIATE")
             try:
                 yield db
                 db.execute("COMMIT")
@@ -97,23 +106,28 @@ class ProjectBudget:
 
     def _balance(self, db):
         row = self._policy(db)
-        held, used = db.execute("""SELECT coalesce(sum(held),0), coalesce(sum(used),0)
-            FROM virtual_events WHERE project=?""", (self.project,)).fetchone()
+        held, used = budget_index.totals(db, self.project)
         return {**dict(row), "provider": PROVIDER, "held": held, "used": used,
                 "available": row["ceiling"] - held - used}
 
+    def audit(self, *, rebuild=False):
+        require(type(rebuild) is bool)
+        with self._transaction(read=not rebuild) as db:
+            budget_index.guard(db)
+            return budget_index.audit(db, self._policy(db), rebuild=rebuild)
+
     def status(self, attempt=None):
-        with self._transaction() as db:
+        with self._transaction(read=True) as db:
             result = self._balance(db)
             if attempt is not None:
                 rows = db.execute("""SELECT * FROM virtual_events WHERE project=? AND attempt=?
                     ORDER BY seq""", (self.project, identifier(attempt)))
                 result["history"] = [dict(r) for r in rows]
             else:
-                rows = db.execute("""SELECT attempt, sum(held) AS units, max(reported) AS reported
-                    FROM virtual_events WHERE project=? GROUP BY attempt HAVING sum(held)>0""",
-                                  (self.project,))
-                result["open"] = [dict(r) for r in rows]
+                opened = budget_index.pending(db, self.project)
+                budget_index.check(sum(u for u, _ in opened.values()) == result["held"])
+                result["open"] = [{"attempt": a, "units": u, "reported": r}
+                                  for a, (u, r) in opened.items()]
                 result["increases"] = [dict(r) for r in db.execute(
                     "SELECT previous,ceiling,at FROM virtual_limits WHERE project=? ORDER BY ceiling",
                     (self.project,))]
@@ -132,8 +146,9 @@ class ProjectBudget:
             if db.execute("SELECT 1 FROM virtual_events WHERE project=? AND attempt=?",
                           (self.project, attempt)).fetchone():
                 raise InvalidRequest("attempt already exists, inspect its history")
-            if db.execute("""SELECT 1 FROM virtual_events WHERE project=? AND op='overrun'
-                    AND attempt NOT IN (SELECT attempt FROM virtual_events WHERE project=? AND op='settle')""",
+            if db.execute("""SELECT 1 FROM virtual_events e WHERE project=? AND op='overrun'
+                    AND NOT EXISTS (SELECT 1 FROM virtual_events WHERE project=? AND op='settle'
+                                    AND attempt=e.attempt)""",
                           (self.project, self.project)).fetchone():
                 raise BudgetExceeded("reconcile virtual overrun first")
             if maximum + 1 > balance["available"]:

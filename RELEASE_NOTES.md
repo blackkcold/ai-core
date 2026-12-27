@@ -1,18 +1,18 @@
-# AI Core v1.12.0 — Local virtual project budgets
+# AI Core v1.13.0 — Virtual budget journal performance and audit
 
 ## Install and inspect locally
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.12.0/blackkcold_ai_core-1.12.0-py3-none-any.whl
-ai-core budget --help
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.13.0/blackkcold_ai_core-1.13.0-py3-none-any.whl
+ai-core budget audit --help
 ```
 
-## Explicit local controls
+## Upgrade and recovery
 
-[Configure a project](https://github.com/blackkcold/ai-core/blob/v1.12.0/docs/BUDGETS.md) for non-streaming Ollama chat through the dedicated budget CLI or Python ProjectBudget. Reserve one unit plus the output cap. Settle from complete local usage, retain uncertain holds and inspect or correct an attempt locally.
+[Back up the stopped database](https://github.com/blackkcold/ai-core/blob/v1.13.0/docs/BUDGETS.md#journal-maintenance-since-v113) before upgrading. First budget open replays existing projects under one write transaction. SQLite then maintains totals and outstanding holds alongside journal inserts, including v1.12 writes. Use the offline audit command to compare them. Rebuild only after verifying the source journal.
 
-Existing entry points remain independent. No automatic enforcement, provider pricing changes, payments or remote administration. Stop controlled traffic before downgrading to v1.11.0 and retain the database. Earlier versions cannot enforce these limits.
+[Measurements](https://github.com/blackkcold/ai-core/blob/v1.13.0/docs/BUDGET_BENCH.md) cover synthetic ledger activity. No change to opt-in scope, provider routing, virtual units or payment behavior. For rollback, stop workers, audit and retain the database when reinstalling v1.12.0.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.12.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.12.0/LICENSE). Prior releases and third-party material retain their original terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.13.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.13.0/LICENSE). Prior releases and third-party material retain their original terms.

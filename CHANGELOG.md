@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0 — 2026-12-27
+
+- Maintain project totals and open holds transactionally for virtual budgets. Add offline audit and explicitly confirmed rebuild from the immutable journal. Keep v1.12 writers compatible.
+
 ## 1.12.0 — 2026-12-27
 
 - Add opt-in virtual project budgets for exact local Ollama chat through the budget CLI and Python ProjectBudget. Persist holds, settlement, releases and corrections. Keep ordinary entry points unchanged.

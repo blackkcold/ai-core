@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -44,6 +44,9 @@
     "ai-core free-models --doctor",
     "aicore.access.access_catalog",
     "ai-core budget",
+    "ai-core budget audit",
+    "ai-core budget rebuild --confirmed",
+    "aicore.budget.ProjectBudget.audit",
     "aicore.budget.ProjectBudget",
     "ai-core pricing list",
     "ai-core pricing catalog",
@@ -82,6 +85,7 @@
     "Installed image CLI guards and synthetic dispatch on Linux and Windows",
     "Installed offline access doctor on Linux and Windows, plus independent image quota denial",
     "Installed candidate catalog on Linux and Windows, daily review fixtures and last-good retention",
+    "Legacy journal migration, rollback, concurrent initialization, replay and installed audit CLI",
     "Virtual reservations, crash recovery, isolation and installed loopback CLI on Linux and Windows",
     "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI",
     "OpenRouter JSON and SSE shadow observation with synthetic usage, cancellation, isolation and installed CLI checks"
