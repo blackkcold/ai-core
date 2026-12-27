@@ -17,7 +17,11 @@ class ImpactTests(unittest.TestCase):
             (["clients/kotlin/AICoreClient.kt"], {"kotlin"}),
             (["clients/typescript/client.ts", "aicore/store.py"], {"typescript", "container"}),
             ([".github/workflows/ci.yml"], ALL), (["ci/impact.py"], ALL),
-            (["pyproject.toml"], ALL), (["unknown"], ALL), ([], ALL),
+            (["pyproject.toml"], {"container"}),
+            # MITNC migration #7 included Python package metadata and badge tests.
+            (["LICENSE", "README.md", "README.zh-CN.md", "pyproject.toml",
+              "tests/test_release_contract.py"], {"container"}),
+            (["unknown"], ALL), ([], ALL),
         ]:
             with self.subTest(paths=paths):
                 self.assertEqual(classify(paths), expected)

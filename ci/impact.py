@@ -27,10 +27,10 @@ def classify(paths, *, full=False):
         elif path.startswith(tuple(f"clients/{sdk}/" for sdk in SDK)):
             jobs.add(path.split("/")[1])
         elif path.startswith("aicore/") or path in {
-                "Dockerfile", "compose.yml", ".env.example", ".dockerignore"}:
+                "pyproject.toml", "Dockerfile", "compose.yml", ".env.example", ".dockerignore"}:
             jobs.add("container")
         elif not path.startswith(("tests/", "examples/")):
-            return ALL  # Includes package metadata and unknown build inputs.
+            return ALL  # Unknown build inputs.
     return jobs
 
 
