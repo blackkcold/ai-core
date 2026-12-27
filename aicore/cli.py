@@ -52,6 +52,14 @@ def parser():
     sub.add_parser("free-models", help="Show available local and key-required free-tier models")
     bootstrap = sub.add_parser("setup-free", help="Download a small free model using installed Ollama (explicit opt-in)")
     bootstrap.add_argument("--model", default="qwen3:0.6b")
+    image = sub.add_parser("image", help="Opt-in metered image generation")
+    actions = image.add_subparsers(dest="operation", required=True)
+    actions.add_parser("capabilities", help="Offline image adapter details")
+    generate = actions.add_parser("generate", help="Read a prompt from stdin and create a new PNG here")
+    generate.add_argument("--provider", required=True)
+    generate.add_argument("--model", required=True)
+    generate.add_argument("--approve-paid", action="store_true",
+                          help="Authorize this one metered request")
     profile = sub.add_parser("profile", help="Use a trusted local chat profile")
     operations = profile.add_subparsers(dest="operation", required=True)
     operations.add_parser("example", help="Print a disabled JSON example")
@@ -64,6 +72,35 @@ def parser():
             prompts.add_argument("--prompt-stdin", action="store_true")
     sub.add_parser("usage", help="Display local request and model usage")
     return p
+
+
+def _image(args):
+    import os
+    from pathlib import Path
+    import sqlite3
+    import tempfile
+
+    from .runtime import Core
+    from .images import ImageRequest
+
+    if args.operation == "capabilities":
+        return Core.image_capabilities()
+    if not args.approve_paid:
+        raise InvalidRequest("image generation requires --approve-paid")
+    try:
+        settings = Settings.from_env()
+        if not settings.state_db.strip() or settings.state_db == ":memory:":
+            raise InvalidRequest("image CLI requires persistent state")
+        limit = int(os.getenv("AI_CORE_IMAGE_DAILY_LIMIT", "0"))
+        request = ImageRequest(args.provider, args.model, sys.stdin.read(4001))
+        with Core(settings, image_daily_limit=limit) as core:
+            result = core.generate_image(request, approved=True, free_only=False)
+        with tempfile.NamedTemporaryFile(dir=".", prefix="image-", suffix=".png", delete=False) as target:
+            target.write(result.png)
+        return {"file": Path(target.name).name, "mime": result.mime, "bytes": len(result.png),
+                "provider": result.provider, "model": result.model}
+    except (ValueError, OSError, sqlite3.Error):
+        raise InvalidRequest("check image configuration, state and output directory") from None
 
 
 def _profile(args):
@@ -93,6 +130,9 @@ def _profile(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command == "image":
+            print(json.dumps(_image(args)))
+            return 0
         if args.command == "profile":
             import sqlite3
             try:

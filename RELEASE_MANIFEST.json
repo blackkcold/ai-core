@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -34,7 +34,12 @@
     "ai-core profile validate",
     "ai-core profile doctor",
     "ai-core profile chat",
-    "aicore.profiles.chat"
+    "aicore.profiles.chat",
+    "ai-core image capabilities",
+    "ai-core image generate",
+    "aicore.Core.generate_image",
+    "aicore.Core.image_capabilities",
+    "aicore.images.ImageRequest.from_tool"
   ],
   "clients": [
     "Python",
@@ -60,7 +65,8 @@
     "Python and TypeScript retrieval v1 replay",
     "CI path selection and release gate regression tests",
     "Linux and Windows offline installation from sdist and wheel, CLI, MCP and embedded search",
-    "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows"
+    "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows",
+    "Installed image CLI guards and synthetic dispatch on Linux and Windows"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -80,7 +86,8 @@
     "free_cloud_daily_limit": 20,
     "local_llm_requires_runtime_and_download": true,
     "command_code_enabled": false,
-    "signed_catalog_refresh": "explicit host opt-in; no default production URL or key"
+    "signed_catalog_refresh": "explicit host opt-in; no default production URL or key",
+    "image_daily_limit": 0
   },
   "notes": [
     "Cloud vendor live authentication and paid billing are not tested without credentials",
@@ -95,7 +102,8 @@
     "Command Code Chat Completions only, direct official Provider API with canonical session header; Responses, Messages, image generation and System One not implemented by this adapter",
     "No live inference, paid credits or production catalog publication; optional verifier uses host-pinned HTTPS and Ed25519",
     "Retrieval v1 events are independent of Swift H1/H2 fixtures. Evidence IDs identify selected records without verifying publisher claims.",
-    "Operator profile v1 is explicit and local. No remote manifest, endpoint override, credential remapping or automatic fallback."
+    "Operator profile v1 is explicit and local. No remote manifest, endpoint override, credential remapping or automatic fallback.",
+    "One metered OpenAI image route for trusted CLI and Python hosts only. Chat tool calls stay inert."
   ],
   "license": "LicenseRef-MITNC-1.0",
   "release_files": [

@@ -1,0 +1,21 @@
+{
+  "type": "function",
+  "function": {
+    "name": "image_generate",
+    "description": "Propose one image for operator review.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

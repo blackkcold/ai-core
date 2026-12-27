@@ -46,6 +46,11 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 也可以使用已启动并加载模型的 LM Studio。**未安装本地推理服务和模型时，无法保证无 Key 的在线大模型调用**。OpenRouter 等云端免费模型仍需要账户 Key；付费云模型默认关闭。
 
+## 图片生成
+
+运行 `ai-core image capabilities` 离线查看支持范围。生图默认关闭，仅限 Python 和命令行。
+[接入指南](docs/IMAGES.md) 说明独立额度、单次付费授权和工具提议审核。聊天不会自动执行工具。
+
 ## 本地模型配置
 
 在新目录的 UTF-8 终端运行 `ai-core profile example > profile.json`。

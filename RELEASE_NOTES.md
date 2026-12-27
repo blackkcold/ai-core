@@ -1,25 +1,22 @@
-# AI Core v1.6.0 — Operator chat profiles
+# AI Core v1.7.0 — Explicit image generation
 
-## Install and check
+## Install and check offline
 
-With Python 3.11 or newer in a virtual environment, run the following in a fresh directory using a UTF-8 shell. On Windows PowerShell 5.1 replace the second command with `ai-core profile example | Set-Content -Encoding utf8 profile.json`.
+In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.6.0/blackkcold_ai_core-1.6.0-py3-none-any.whl
-ai-core profile example > profile.json
-ai-core profile validate profile.json
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.7.0/blackkcold_ai_core-1.7.0-py3-none-any.whl
+ai-core image capabilities
 ```
-
-The example starts disabled. [Configure a local model and run doctor](https://github.com/blackkcold/ai-core/blob/v1.6.0/docs/PROFILES.md) before sending a prompt. Validation and doctor do not call providers.
 
 ## Included
 
-- Use one local JSON file with the CLI or Python to select a provider, exact model, region and attempt budget for a single text turn. A trusted compatible local server can implement the existing LM Studio interface.
-- The registry controls endpoints, protocols and environment credential references. Profile quotas supplement existing global limits. Metered inference remains off by default.
-- Linux and Windows exercise the installed CLI with a synthetic loopback server. This checks behavior without evaluating live provider access or model quality.
+- [Generate one PNG](https://github.com/blackkcold/ai-core/blob/v1.7.0/docs/IMAGES.md) with the trusted Python Core or CLI through a single OpenAI Images adapter. This paid capability is disabled by default. It requires explicit approval, a separate positive image limit and a credential.
+- Parse an image function proposal from a compatible text model for review. Chat keeps tool calls inert. Free chat grants no image budget.
+- Exercise CLI guards and synthetic PNG dispatch on Linux and Windows. No live account, model quality or billing verification.
 
-## Compatibility and verification
+## Compatibility
 
-There is no automatic profile discovery, new HTTP or MCP route, arbitrary endpoint override, external plugin or account requirement for local use. Server operators must verify that their local process does not relay requests to paid services. Existing clients and SwiftPM remain available.
+HTTP, MCP, chat profiles and SDK routes are unchanged. No automatic URL downloads, arbitrary endpoints or new account requirement for existing functionality.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.6.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.6.0/LICENSE). Earlier releases and third-party material retain their original terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.7.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.7.0/LICENSE). Prior releases and third-party material retain their original terms.
