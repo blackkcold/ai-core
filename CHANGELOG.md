@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 2026-12-27
+
+- Add embedded Python search and incremental retrieval events across the authenticated gateway and four clients. Existing JSON search, MCP, CLI and SwiftPM entry points remain available.
+- Preserve source rank and provenance across URL deduplication. Add record fingerprints, cooperative stream cancellation and a shared stream deadline. The versioned cache key causes an initial cold lookup.
+- Select SDK and container checks by dependency while retaining full manual, scheduled and release matrices.
+- Apply MITNC-1.0 to original project material under the license change in #7. Prior releases and independently licensed components retain their original terms.
+
 ## 1.4.0 — 2026-12-24
 
 - Add opt-in Command Code Chat Completions with stable session IDs, official HTTP agent-header aliases, validated IDs, independent conversation isolation, CLI and generated examples. Match the December 23 23:59 UTC enforcement contract; no automatic paid routing or silent retry.
