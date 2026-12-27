@@ -48,7 +48,9 @@ Alternatively start LM Studio's local server with a model. No local runtime/mode
 
 ## Operator profiles
 
-Run `ai-core profile example > profile.json` in a fresh directory, then
+In a fresh directory, use `ai-core profile example > profile.json` in a UTF-8 shell.
+On Windows PowerShell 5.1 use `ai-core profile example | Set-Content -Encoding utf8 profile.json`.
+Then run
 `ai-core profile validate profile.json`. The example starts disabled.
 [Configure an exact local model, check readiness and send a single prompt](docs/PROFILES.md).
 

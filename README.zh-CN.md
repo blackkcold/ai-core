@@ -48,7 +48,9 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 本地模型配置
 
-在新目录运行 `ai-core profile example > profile.json`，再用
+在新目录的 UTF-8 终端运行 `ai-core profile example > profile.json`。
+Windows PowerShell 5.1 请使用 `ai-core profile example | Set-Content -Encoding utf8 profile.json`。
+然后用
 `ai-core profile validate profile.json` 离线校验。示例默认关闭。
 [指定本地模型、检查额度并进行单次调用](docs/PROFILES.md)。
 

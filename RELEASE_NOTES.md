@@ -2,7 +2,7 @@
 
 ## Install and check
 
-With Python 3.11 or newer in a virtual environment, run the following in a fresh directory.
+With Python 3.11 or newer in a virtual environment, run the following in a fresh directory using a UTF-8 shell. On Windows PowerShell 5.1 replace the second command with `ai-core profile example | Set-Content -Encoding utf8 profile.json`.
 
 ```sh
 python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.6.0/blackkcold_ai_core-1.6.0-py3-none-any.whl

@@ -43,7 +43,22 @@ if __name__ == "__main__":
     os.environ.update(AI_CORE_STATE_DB=str(Path.cwd() / "profile.db"),
                       HTTP_PROXY="http://127.0.0.1:1", NO_PROXY="")
     path = Path("profile.json")
-    raw = run("example")
+    env = dict(os.environ, PATH=str(Path(sys.argv[1]).parent) + os.pathsep + os.environ["PATH"])
+    if os.name == "nt":
+        shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        command = [shell, "-NoProfile", "-NonInteractive", "-Command",
+                   "$ErrorActionPreference = 'Stop'\n"
+                   "ai-core profile example | Set-Content -Encoding utf8 profile.json\n"
+                   "if ($LASTEXITCODE) { exit $LASTEXITCODE }\n"
+                   "ai-core profile validate profile.json\nexit $LASTEXITCODE"]
+    else:
+        command = ["/bin/sh", "-ec",
+                   "ai-core profile example > profile.json\nai-core profile validate profile.json"]
+    generated = subprocess.check_output(command, env=env, timeout=30)
+    assert json.loads(generated)["enabled"] is False
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    assert raw == run("example")
+    print("Installed profile shell example and validation passed", command[0])
     raw.update(model="synthetic", daily_limit=1)
     path.write_text(json.dumps(raw), encoding="utf-8")
     assert run("validate", str(path))["protocol"] == "openai"
