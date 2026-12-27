@@ -52,6 +52,8 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 离线报价与影子核算
 
+通过 [项目虚拟额度](docs/BUDGETS.md) 可为本地 Ollama 的独立非流式调用设置硬上限。使用 `ai-core budget --help` 管理。普通聊天入口保持原有行为。
+
 运行 `ai-core pricing catalog` 离线查看[候选价格](docs/PRICING.md#candidate-review)、来源和核查日期。直连与路由价分列。每日报告供复核，不自动改价或启用模型。
 
 运行 `ai-core pricing list` 查看复核过的价格。[接入指南](docs/PRICING.md) 包含报价、按项目记录影子用量及可选的 OpenRouter 批量刷新。报价不联网，不扣款。默认不写入影子账本。

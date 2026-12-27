@@ -16,6 +16,27 @@ from .search import list_search_providers
 def parser():
     p = argparse.ArgumentParser(prog="ai-core", description="Shared AI provider and search toolkit")
     sub = p.add_subparsers(dest="command", required=True)
+    budget = sub.add_parser("budget", help="Explicit local virtual project units")
+    actions = budget.add_subparsers(dest="operation", required=True)
+    for op in ("configure", "raise-limit", "status", "chat", "release", "settle", "reverse"):
+        cmd = actions.add_parser(op, allow_abbrev=False)
+        cmd.add_argument("--project", required=True)
+        if op in ("configure", "raise-limit"):
+            cmd.add_argument("--ceiling", type=int, required=True)
+        else:
+            cmd.add_argument("--attempt", required=op != "status")
+        if op in ("configure", "chat"):
+            cmd.add_argument("--max-output", type=int, required=True)
+        if op == "configure":
+            cmd.add_argument("--model", required=True)
+        if op == "chat":
+            cmd.add_argument("--prompt-stdin", action="store_true", required=True)
+        if op == "raise-limit":
+            cmd.add_argument("--previous", type=int, required=True)
+        if op in ("release", "settle", "reverse"):
+            cmd.add_argument("--confirmed", action="store_true", required=True)
+        if op == "settle":
+            cmd.add_argument("--units", type=int, required=True)
     from .pricing import UNITS
     pricing = sub.add_parser("pricing", help="Offline quotes and explicit public candidate refresh")
     price = pricing.add_subparsers(dest="operation", required=True)
@@ -92,6 +113,32 @@ def parser():
             prompts.add_argument("--prompt-stdin", action="store_true")
     sub.add_parser("usage", help="Display local request and model usage")
     return p
+
+
+def _budget(args):
+    import os
+    import sqlite3
+    from contextlib import closing
+    from .budget import ProjectBudget
+    from .store import Store
+
+    path = os.getenv("AI_CORE_STATE_DB", Settings().state_db)
+    if not path.strip() or path == ":memory:":
+        raise InvalidRequest("virtual budgets require durable local state")
+    try:
+        with closing(Store(path)) as store:
+            budget = ProjectBudget(store, args.project)
+            if args.operation == "configure":
+                budget.configure(args.model, args.ceiling, args.max_output)
+            elif args.operation == "raise-limit":
+                budget.raise_limit(args.previous, args.ceiling)
+            elif args.operation == "chat":
+                return budget.chat(args.attempt, sys.stdin.read(65537), max_output=args.max_output)
+            elif args.operation != "status":
+                budget.reconcile(args.attempt, args.operation, units=getattr(args, "units", None))
+            return budget.status(getattr(args, "attempt", None))
+    except (sqlite3.Error, OSError, ValueError):
+        raise InvalidRequest("check local budget state and attempt history") from None
 
 
 def _pricing(args):
@@ -186,6 +233,9 @@ def _profile(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command == "budget":
+            print(json.dumps(_budget(args), indent=2))
+            return 0
         if args.command in ("pricing", "billing"):
             result = _pricing(args)
             print(json.dumps(result, indent=2))

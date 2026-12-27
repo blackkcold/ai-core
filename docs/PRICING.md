@@ -187,9 +187,9 @@ separate. No account model scans, community price overrides or private feeds.
 ## Next steps and rollback
 
 [New API's reservation lifecycle](https://docs.newapi.pro/zh/docs/guide/console/settings/rate-settings)
-informs the roadmap. This independent implementation stops at shadow events.
+informs the roadmap. The [virtual budget](BUDGETS.md) is independent of shadow events.
 See the [test-only transaction model](SYNTHETIC_BUDGETS.md) for synthetic
-credits, then test invoice reconciliation. Enforcing budgets requires explicit
+credits, then test invoice reconciliation. Additional enforcement requires explicit
 approval. Payments and resale are separate decisions. To roll back, stop the
 maintenance job and shadow writers and reinstall v1.8.0. Its existing tables
 are unchanged. Preserve the database for audit.

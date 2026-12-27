@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0 — 2026-12-27
+
+- Add opt-in virtual project budgets for exact local Ollama chat through the budget CLI and Python ProjectBudget. Persist holds, settlement, releases and corrections. Keep ordinary entry points unchanged.
+
 ## 1.11.0 — 2026-12-27
 
 - Add an offline candidate catalog and read-only daily price review. Track direct documentation and OpenRouter separately. Keep reviewed rates and shadow usage unchanged.

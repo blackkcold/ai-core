@@ -50,6 +50,10 @@ Use `ai-core free-models --offline` for [access conditions and official sources]
 Run `ai-core free-models --provider openrouter --doctor` to check local credential presence
 and evidence age without submitting a prompt. Neither command verifies account eligibility.
 
+## Local project budgets
+
+Use [virtual budgets](docs/BUDGETS.md) for a dedicated, non-streaming Ollama chat path. Run `ai-core budget --help` for local management. Existing chat commands remain independent.
+
 ## Offline pricing
 
 Run `ai-core pricing catalog` for [selected price candidates](docs/PRICING.md#candidate-review) with sources and review dates. This offline view never selects a model.
