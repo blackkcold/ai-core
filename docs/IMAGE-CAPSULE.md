@@ -31,6 +31,15 @@ Offer `tools=[image_tool()]` only to a model that supports it. Pass a final
 normalized non-streaming Chat Completions reply to the host. Never turn a
 partial stream, free text, a refusal or an arbitrary webpage into a call.
 
+For a final typed ChatCompletion from OpenAI Python 2.15.0, use the
+[host serialization tested here](CONSUMER-CHECKS.md) before the example below.
+The default dump may include a null legacy function_call. Never strip a
+non-null legacy call or override a refusal to make a reply pass.
+
+```python
+reply = completion.model_dump(exclude_none=True)
+```
+
 ```python
 from contextlib import closing
 from aicore import capsule

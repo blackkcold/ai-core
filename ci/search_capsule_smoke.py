@@ -76,6 +76,8 @@ def check(kind, cli, root):
         value = execute(sys.executable, "-c", PYTHON)
     else:
         recipe = execute(cli, "capsule", "search-example")
+        if kind in ("bundle", "node"):
+            recipe = execute(cli, "capsule", "bundle-example")
         (root / "recipe.json").write_text(json.dumps(recipe), encoding="utf-8-sig")
         assert execute(cli, "capsule", "doctor", "recipe.json")["requests"] == 0
         assert not (root / "state.db").exists() and not (root / "attempts").exists()
@@ -88,7 +90,7 @@ def check(kind, cli, root):
             assert execute(*args, "no", code=2) is None
             value = execute(*args, "one", "--allow-wikipedia")
     elapsed = perf_counter() - start
-    if kind == "cli":
+    if kind in ("cli", "bundle"):
         assert execute(*args, "one", "--allow-wikipedia", code=2)["receipt"]["status"] == "duplicate"
         assert execute(*args, "two", "--allow-wikipedia", code=2)["receipt"]["status"] == "budget_exceeded"
         assert execute(cli, "capsule", "invoke", "recipe.json", "--project", "fixture",
@@ -104,6 +106,6 @@ def check(kind, cli, root):
 
 
 if __name__ == "__main__":
-    for kind in (["cli", "python", "node"] if len(sys.argv) == 3 else ["cli", "python"]):
+    for kind in ["cli", "python", "bundle"] + (["node"] if len(sys.argv) == 3 else []):
         with tempfile.TemporaryDirectory() as tmp:
             check(kind, sys.argv[1], Path(tmp))

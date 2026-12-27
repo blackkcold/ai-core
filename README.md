@@ -50,7 +50,9 @@ Use `ai-core free-models --offline` for [access conditions and official sources]
 Run `ai-core free-models --provider openrouter --doctor` to check local credential presence
 and evidence age without submitting a prompt. Neither command verifies account eligibility.
 
-## Private chat preview
+## Capability preview
+
+[Configure chat, search and image in one file](docs/BUNDLES.md). Generate it with `ai-core capsule bundle-example --model llama3.2:latest`. Inspect it offline and keep approvals in the host.
 
 [Run a local chat recipe](docs/CAPSULE.md) in Python or with `ai-core capsule`. Inspect the plan offline and explicitly bind a local Ollama budget before invoking.
 

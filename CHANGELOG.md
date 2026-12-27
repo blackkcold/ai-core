@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.0 — 2026-12-27
+
+- Group local chat, public search and reviewed image recipes in one optional file. Inspect all capabilities offline and retain independent execution and consent.
+
 ## 1.16.1 — 2026-12-27
 
 - Respect dated and long Retry-After values across search projects sharing SQLite. Recheck before quota reservation and keep the longest provider cooldown.
