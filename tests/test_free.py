@@ -3,7 +3,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from aicore.errors import BudgetExceeded, ProviderUnavailable
+from aicore.errors import BudgetExceeded, InvalidRequest, ProviderUnavailable
 from aicore.free import choose_free_model, free_catalog, local_is_unmetered
 from aicore.llm import ChatGateway
 from aicore.models import ModelCatalog
@@ -71,6 +71,21 @@ class FreeModelTests(unittest.TestCase):
             self.assertEqual(result["model"], "openrouter/free")
             with self.assertRaises(BudgetExceeded):
                 gateway.chat({"messages": self.messages})
+
+    @patch.dict(os.environ, {"OPENROUTER_API_KEY": "synthetic"})
+    def test_provider_execution_is_not_a_client_function(self):
+        transport = FreeTransport(ollama=False)
+        gateway = ChatGateway(self.store, transport, daily_limit=5)
+        for route in ({}, {"provider": "openrouter", "model": "openrouter/free"},
+                      {"provider": "openrouter", "model": "paid"}):
+            for send in (gateway.chat, gateway.stream):
+                for fields in ({"tools": [{"type": "openrouter:web_search"}]},
+                               {"tool_choice": {"type": "openrouter:web_search"}},
+                               {"tools": [{"type": "unknown"}]}):
+                    with self.assertRaises(InvalidRequest):
+                        send({**route, **fields, "messages": self.messages})
+        self.assertFalse(any(method == "POST" for method, _, _ in transport.calls))
+        self.assertEqual(self.store.usage(), [])
 
     def test_paid_cloud_cannot_bypass_zero_budget(self):
         transport = FreeTransport()

@@ -19,14 +19,8 @@ FREE_CLOUD = (
     {
         "provider": "openrouter", "model": "openrouter/free",
         "tier": "zero-priced-routed", "requires_api_key": True,
-        "docs": "https://openrouter.ai/collections/free-models",
+        "docs": "https://openrouter.ai/openrouter/free",
         "note": "Rate-limited; account key required. Model selected by OpenRouter.",
-    },
-    {
-        "provider": "gemini", "model": "gemini-2.5-flash",
-        "tier": "free-tier-conditional", "requires_api_key": True,
-        "docs": "https://ai.google.dev/gemini-api/docs/pricing",
-        "note": "Free-tier eligibility, region and billing configuration depend on account.",
     },
 )
 LOCAL_PREFERRED = os.getenv("AI_CORE_LOCAL_MODEL", "").strip()

@@ -49,6 +49,11 @@ class TestImages(unittest.TestCase):
             req.prompt = "changed"
         with self.assertRaises(InvalidRequest):
             self.core.generate_image(req)
+        with self.assertRaises(InvalidRequest):
+            self.core.generate_image(req, approved=True)
+        with self.assertRaises(BudgetExceeded):
+            Core(store=self.db, transport=self.network).generate_image(req, **APPROVE)
+        self.assertEqual(self.db.quota_snapshot("image:global")["used_today"], 0)
         self.assertEqual(self.post.call_count, 1)
         self.assertEqual(self.post.call_args.kwargs["body"]["tools"], [image_tool()])
         result = self.core.generate_image(req, **APPROVE)

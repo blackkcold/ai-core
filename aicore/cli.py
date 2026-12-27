@@ -49,7 +49,10 @@ def parser():
     prompt_group.add_argument("--prompt")
     prompt_group.add_argument("--prompt-stdin", action="store_true",
                               help="Read prompt text from stdin to keep it out of shell history")
-    sub.add_parser("free-models", help="Show available local and key-required free-tier models")
+    free = sub.add_parser("free-models", help="Discover local models or inspect bundled access evidence")
+    free.add_argument("--offline", action="store_true", help="Read reviewed access conditions without probing runtimes")
+    free.add_argument("--provider", help="Filter offline evidence by provider ID (implies --offline)")
+    free.add_argument("--doctor", action="store_true", help="Check evidence age and credential presence offline")
     bootstrap = sub.add_parser("setup-free", help="Download a small free model using installed Ollama (explicit opt-in)")
     bootstrap.add_argument("--model", default="qwen3:0.6b")
     image = sub.add_parser("image", help="Opt-in metered image generation")
@@ -130,6 +133,10 @@ def _profile(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command == "free-models" and (args.offline or args.doctor or args.provider is not None):
+            from .access import access_catalog
+            print(json.dumps(access_catalog(args.provider, doctor=args.doctor), indent=2))
+            return 0
         if args.command == "image":
             print(json.dumps(_image(args)))
             return 0

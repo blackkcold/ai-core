@@ -85,6 +85,14 @@ class TestCatalogSnapshot(unittest.TestCase):
         return {"payload": base64.b64encode(raw).decode(),
                 "signature": base64.b64encode(self.key.sign(b"aicore-model-catalog-v1\x00" + raw)).decode()}
 
+    def test_signed_display_cannot_supply_execution_policy(self):
+        for key, value in (("access", "trial"), ("key_env", "OTHER"), ("enabled", True),
+                           ("cost", 0), ("capability", "image.generate")):
+            candidate = payload(1)
+            candidate["models"][0][key] = value
+            self.transport.envelope = self._raw_signed(candidate)
+            self.assertEqual(self.catalog.refresh()["status"], "refresh_rejected")
+
     def test_offline_first_and_bad_urls(self):
         result = self.catalog.refresh()
         self.assertEqual((result["source"], result["revision"], result["status"]),

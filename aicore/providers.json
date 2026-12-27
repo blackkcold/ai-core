@@ -392,5 +392,176 @@
       "local": true,
       "note": "Requires a running local LM Studio server with a downloaded model; no API key by default."
     }
-  ]
+  ],
+  "access_evidence": {
+    "schema_version": 1,
+    "records": [
+      {
+        "provider": "ollama-local",
+        "capability": "chat",
+        "model": null,
+        "access": "local",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Installed local model and runtime. Check model license and hardware. Excludes cloud proxies.",
+        "data_policy": "Local inference stays on device. Disable Ollama cloud features for local-only operation.",
+        "quota": {
+          "unit": "hardware",
+          "period": "local",
+          "reset": "not_applicable",
+          "amount": null
+        },
+        "sources": [
+          "https://docs.ollama.com/api/chat",
+          "https://docs.ollama.com/faq"
+        ]
+      },
+      {
+        "provider": "lm-studio-local",
+        "capability": "chat",
+        "model": null,
+        "access": "local",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Downloaded model and local server. Check model license and hardware.",
+        "data_policy": "Offline inference is supported. Verify the process listening locally and any extensions.",
+        "quota": {
+          "unit": "hardware",
+          "period": "local",
+          "reset": "not_applicable",
+          "amount": null
+        },
+        "sources": [
+          "https://lmstudio.ai/docs/app/offline",
+          "https://lmstudio.ai/docs/developer/openai-compat"
+        ]
+      },
+      {
+        "provider": "openrouter",
+        "capability": "chat",
+        "model": "openrouter/free",
+        "access": "zero_price_route",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Key required. Available models vary. Check account limits. Limits for :free variants do not establish this router's allowance.",
+        "data_policy": "Prompts reach selected providers. Review provider policies, logging settings and safety exceptions.",
+        "quota": {
+          "unit": "requests",
+          "period": "day",
+          "reset": "account_specific",
+          "amount": null
+        },
+        "sources": [
+          "https://openrouter.ai/openrouter/free",
+          "https://openrouter.ai/docs/api/reference/limits",
+          "https://openrouter.ai/docs/guides/privacy/data-collection"
+        ]
+      },
+      {
+        "provider": "gemini",
+        "capability": "chat",
+        "model": null,
+        "access": "conditional_tier",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Eligible project, region, billing status and selected model determine unpaid quota. RPM and token limits also apply.",
+        "data_policy": "Unpaid inputs and outputs may be used to improve products and reviewed by humans. Regional and billing terms vary. Avoid sensitive data.",
+        "quota": {
+          "unit": "requests",
+          "period": "day",
+          "reset": "midnight Pacific",
+          "amount": null
+        },
+        "sources": [
+          "https://ai.google.dev/gemini-api/docs/pricing",
+          "https://ai.google.dev/gemini-api/docs/rate-limits",
+          "https://ai.google.dev/gemini-api/docs/available-regions",
+          "https://ai.google.dev/gemini-api/terms"
+        ]
+      },
+      {
+        "provider": "gemini",
+        "capability": "chat",
+        "model": "gemini-2.5-flash",
+        "access": "unknown",
+        "lifecycle": "deprecated",
+        "verified_at": "2026-12-27",
+        "eligibility": "Deprecated. Google documents automatic rerouting to gemini-3.5-flash-lite from 2026-12-01. Confirm actual pricing before use.",
+        "data_policy": "Review terms for the effective service.",
+        "quota": {
+          "unit": "requests",
+          "period": "unknown",
+          "reset": "unknown",
+          "amount": null
+        },
+        "sources": [
+          "https://ai.google.dev/gemini-api/docs/deprecations",
+          "https://ai.google.dev/gemini-api/terms"
+        ]
+      },
+      {
+        "provider": "wikipedia",
+        "capability": "search",
+        "model": null,
+        "access": "public",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Public reads. Example ceiling for unauthenticated bots with compliant User-Agent. Limits vary by client identity and may change.",
+        "data_policy": "Queries leave the device. Wikimedia collects technical information including IP addresses.",
+        "quota": {
+          "unit": "requests",
+          "period": "minute",
+          "reset": "provider_window",
+          "amount": 200
+        },
+        "sources": [
+          "https://www.mediawiki.org/wiki/API:Search",
+          "https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits",
+          "https://foundation.wikimedia.org/wiki/Policy:Privacy_policy"
+        ]
+      },
+      {
+        "provider": "openai",
+        "capability": "image.generate",
+        "model": "gpt-image-2.6-flare",
+        "access": "metered",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Requires API project access. API billing is separate from ChatGPT subscriptions. No free entitlement assumed.",
+        "data_policy": "API data excluded from training by default. Abuse monitoring may retain content for 30 days with exceptions.",
+        "quota": {
+          "unit": "images",
+          "period": "account_specific",
+          "reset": "account_specific",
+          "amount": null
+        },
+        "sources": [
+          "https://developers.openai.com/api/reference/resources/images/methods/generate",
+          "https://developers.openai.com/api/docs/pricing",
+          "https://platform.openai.com/docs/guides/your-data"
+        ]
+      },
+      {
+        "provider": "cloudflare-workers-ai",
+        "capability": "image.generate",
+        "model": "@cf/black-forest-labs/flux-1-schnell",
+        "access": "conditional_tier",
+        "lifecycle": "documented",
+        "verified_at": "2026-12-27",
+        "eligibility": "Research only. Shared Workers AI account allocation. Paid plans may bill excess usage. Check specific model availability and license. Neurons are not images.",
+        "data_policy": "Cloudflare states Workers AI does not train models on customer content. Review model terms.",
+        "quota": {
+          "unit": "neurons",
+          "period": "day",
+          "reset": "00:00 UTC",
+          "amount": 10000
+        },
+        "sources": [
+          "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+          "https://developers.cloudflare.com/workers-ai/platform/data-usage/",
+          "https://developers.cloudflare.com/workers-ai/models/flux-1-schnell/"
+        ]
+      }
+    ]
+  }
 }
