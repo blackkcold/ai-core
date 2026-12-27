@@ -9,7 +9,7 @@ from .errors import BudgetExceeded, CoreError, InvalidRequest, ProviderUnavailab
 from .search import SEARCH_PROVIDERS, SearchRouter
 from .search_evidence import evidence_id
 from .settings import Settings
-from .store import DuplicateAttempt, Store
+from .store import DuplicateAttempt, ProviderCoolingDown, Store
 from .transport import Transport
 
 _SOURCE = "wikipedia"
@@ -72,10 +72,11 @@ class _Run:
         self.reserved = False
         self.denied = False
 
-    def reserve(self, provider, tenant, daily, monthly):
+    def reserve(self, provider, tenant, daily, monthly, *, _check_cooldown):
         try:
-            ticket = self.store.reserve(provider, tenant, daily, monthly, _attempt_id=self.key)
-        except DuplicateAttempt:
+            ticket = self.store.reserve(provider, tenant, daily, monthly, _attempt_id=self.key,
+                                        _check_cooldown=_check_cooldown)
+        except (DuplicateAttempt, ProviderCoolingDown):
             raise
         except BudgetExceeded:
             self.denied = True

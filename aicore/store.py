@@ -7,6 +7,7 @@ the caller's own configured provider quota. They are NOT vendor billing data.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import threading
 import time
@@ -14,6 +15,10 @@ import uuid
 from pathlib import Path
 
 from .errors import BudgetExceeded
+
+
+class ProviderCoolingDown(Exception):
+    """A cooldown started while this search was waiting for admission."""
 
 
 class DuplicateAttempt(Exception):
@@ -88,7 +93,7 @@ class Store:
         return time.strftime("%Y-%m-%d" if kind == "day" else "%Y-%m", time.gmtime(timestamp))
 
     def reserve(self, provider: str, tenant: str, daily_limit: int, monthly_limit: int | None = None,
-                *, _attempt_id: str | None = None) -> str:
+                *, _attempt_id: str | None = None, _check_cooldown: bool = False) -> str:
         now = int(self.clock())
         windows = [("day", self._window(now, "day"), daily_limit)]
         if monthly_limit is not None:
@@ -96,6 +101,8 @@ class Store:
         with self.lock:
             self.db.execute("BEGIN IMMEDIATE")
             try:
+                if _check_cooldown and self.cooldown(provider):
+                    raise ProviderCoolingDown
                 # Trusted adapters may bind a durable operation ID. Check inside
                 # the same write transaction as the quota and attempt inserts.
                 if _attempt_id and self.db.execute("SELECT 1 FROM attempts WHERE id=?", (_attempt_id,)).fetchone():
@@ -196,8 +203,12 @@ class Store:
             row = self.db.execute("SELECT until FROM cooldowns WHERE provider=?", (provider,)).fetchone()
         return max(0, row["until"] - int(self.clock())) if row else 0
 
-    def set_cooldown(self, provider: str, seconds: int):
+    def set_cooldown(self, provider: str, seconds: int, *, until: int | None = None):
+        # Round relative waits up. Absolute dates already name a whole UTC second.
+        if until is None:
+            until = math.ceil(self.clock()) + max(1, seconds)
+        until = min(until, (1 << 63) - 1)
         with self.lock:
             self.db.execute("INSERT INTO cooldowns VALUES(?,?) ON CONFLICT(provider) DO UPDATE "
-                            "SET until=excluded.until",
-                            (provider, int(self.clock()) + max(1, min(86400, seconds))))
+                            "SET until=MAX(cooldowns.until, excluded.until)",
+                            (provider, until))
