@@ -16,6 +16,10 @@ from pathlib import Path
 from .errors import BudgetExceeded
 
 
+class DuplicateAttempt(Exception):
+    """A previous request owns this attempt, including after interruption."""
+
+
 class Store:
     def __init__(self, path: str = ":memory:", *, clock=None):
         self.clock = clock or time.time
@@ -83,7 +87,8 @@ class Store:
     def _window(timestamp: int, kind: str) -> str:
         return time.strftime("%Y-%m-%d" if kind == "day" else "%Y-%m", time.gmtime(timestamp))
 
-    def reserve(self, provider: str, tenant: str, daily_limit: int, monthly_limit: int | None = None) -> str:
+    def reserve(self, provider: str, tenant: str, daily_limit: int, monthly_limit: int | None = None,
+                *, _attempt_id: str | None = None) -> str:
         now = int(self.clock())
         windows = [("day", self._window(now, "day"), daily_limit)]
         if monthly_limit is not None:
@@ -91,6 +96,10 @@ class Store:
         with self.lock:
             self.db.execute("BEGIN IMMEDIATE")
             try:
+                # Trusted adapters may bind a durable operation ID. Check inside
+                # the same write transaction as the quota and attempt inserts.
+                if _attempt_id and self.db.execute("SELECT 1 FROM attempts WHERE id=?", (_attempt_id,)).fetchone():
+                    raise DuplicateAttempt("attempt already reserved")
                 for kind, window, limit in windows:
                     if limit < 0:
                         raise BudgetExceeded("negative quota configuration")
@@ -102,13 +111,14 @@ class Store:
                     self.db.execute("INSERT INTO quotas(provider,kind,window,used) VALUES(?,?,?,1) "
                                     "ON CONFLICT(provider,kind,window) DO UPDATE SET used=used+1",
                                     (provider, kind, window))
-                attempt = uuid.uuid4().hex
+                attempt = _attempt_id or uuid.uuid4().hex
                 self.db.execute("INSERT INTO attempts(id,tenant,provider,at,status) VALUES(?,?,?,?,?)",
                                 (attempt, tenant, provider, now, "dispatched"))
                 self.db.execute("COMMIT")
                 return attempt
-            except Exception:
-                self.db.execute("ROLLBACK")
+            except BaseException:
+                if self.db.in_transaction:
+                    self.db.execute("ROLLBACK")
                 raise
 
     def finish(self, attempt: str, status: str):

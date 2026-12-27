@@ -1,4 +1,4 @@
-"""Local capability preview. Recipes describe constraints and confer no authority."""
+"""Trusted host capability previews. Recipes describe constraints and confer no authority."""
 from contextlib import closing
 import os
 import re
@@ -11,6 +11,7 @@ from .errors import BudgetExceeded, CoreError, InvalidRequest
 from .free import local_is_unmetered
 from .profiles import _load_document
 from .registry import get_provider
+from .search_capsule import search, search_example, search_plan
 from .settings import Settings
 from .store import Store
 
@@ -25,6 +26,13 @@ def example(model, max_output=64):
 
 
 def plan(recipe):
+    """Inspect either recipe offline. Execution remains capability-specific."""
+    if type(recipe) is dict and recipe.get("capability") == "search.wikipedia":
+        return search_plan(recipe)
+    return _chat_plan(recipe)
+
+
+def _chat_plan(recipe):
     """Validate a declaration offline. No model discovery or state access."""
     if type(recipe) is not dict or recipe.keys() != _FIXED.keys() | {"model", "max_output"}:
         raise InvalidRequest("unexpected or missing capsule fields")
@@ -98,7 +106,7 @@ class _Guard:
 
 def invoke(recipe, prompt, *, budget, request_id, timeout=60, cancel=None):
     """Trusted host binds a durable ProjectBudget and a stable opaque ID per intent."""
-    selected = plan(recipe)
+    selected = _chat_plan(recipe)
     if not isinstance(budget, ProjectBudget):
         raise InvalidRequest("bind a configured project budget")
     identifier(request_id)
@@ -172,16 +180,27 @@ def invoke(recipe, prompt, *, budget, request_id, timeout=60, cancel=None):
 
 
 def command(args):
+    if args.operation == "search-example":
+        return search_example(args.limit)
     if args.operation == "example":
         return example(args.model, args.max_output)
     recipe = load(args.file)
     if args.operation in ("plan", "doctor"):
         return plan(recipe)
+    if args.operation == "search":
+        search_plan(recipe)
+    else:
+        _chat_plan(recipe)
     path = os.getenv("AI_CORE_STATE_DB", Settings().state_db)
     if not path.strip() or path == ":memory:":
         raise InvalidRequest("capsule requires durable local state")
     try:
         with closing(Store(path)) as store:
+            if args.operation == "search":
+                return search(recipe, sys.stdin.read(602), store=store, project=args.project,
+                              request_id=args.request_id, allow_wikipedia=args.allow_wikipedia,
+                              daily_limit=args.daily_limit, cache_seconds=args.cache_seconds,
+                              settings=Settings.from_env())
             return invoke(recipe, sys.stdin.read(65537), budget=ProjectBudget(store, args.project),
                           request_id=args.request_id, timeout=args.timeout)
     except (OSError, sqlite3.Error, ValueError):

@@ -16,11 +16,21 @@ from .search import list_search_providers
 def parser():
     p = argparse.ArgumentParser(prog="ai-core", description="Shared AI provider and search toolkit")
     sub = p.add_subparsers(dest="command", required=True)
-    capsule = sub.add_parser("capsule", help="Preview a private local chat recipe")
+    capsule = sub.add_parser("capsule", help="Plan or run a capability with explicit host policy")
     commands = capsule.add_subparsers(dest="operation", required=True)
     example = commands.add_parser("example", allow_abbrev=False)
     example.add_argument("--model", required=True)
     example.add_argument("--max-output", type=int, default=64)
+    sample = commands.add_parser("search-example", allow_abbrev=False)
+    sample.add_argument("--limit", type=int, default=5)
+    public = commands.add_parser("search", allow_abbrev=False)
+    public.add_argument("file")
+    public.add_argument("--project", required=True)
+    public.add_argument("--request-id", required=True)
+    public.add_argument("--allow-wikipedia", action="store_true", required=True)
+    public.add_argument("--daily-limit", type=int, required=True)
+    public.add_argument("--cache-seconds", type=int, default=0)
+    public.add_argument("--query-stdin", action="store_true", required=True)
     for op in ("plan", "doctor", "invoke"):
         cmd = commands.add_parser(op, allow_abbrev=False)
         cmd.add_argument("file")
@@ -252,7 +262,7 @@ def main(argv=None):
             from .capsule import command
             result = command(args)
             print(json.dumps(result, indent=2))
-            return 2 if args.operation == "invoke" and result["receipt"]["status"] != "completed" else 0
+            return 2 if args.operation in ("invoke", "search") and result["receipt"]["status"] != "completed" else 0
         if args.command == "budget":
             print(json.dumps(_budget(args), indent=2))
             return 0
