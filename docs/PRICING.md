@@ -52,8 +52,8 @@ a window solely because the model ID still exists.
 
 ## Trusted integration
 
-Shadow events are opt-in. Existing chat, stream, image, HTTP and MCP paths
-do not automatically create them. Use a trusted tenant and opaque event ID.
+Shadow events are opt-in. By default existing requests do not create them.
+Avoid manually recording a request already observed by the OpenRouter option. Use a trusted tenant and opaque event ID.
 Only pass the supported counters. Never use prompts, credentials, account
 numbers or provider payloads as identifiers. Use one durable AI_CORE_STATE_DB.
 The following example simulates a terminal report without calling a model.
@@ -89,6 +89,61 @@ The local usage command reads the newest 100 events for the requested
 tenant. It is not an authentication boundary. Restrict database access
 to trusted operators. Historical llm_usage lacks frozen prices and complete
 counter splits. No backfill or balance changes occur.
+
+## OpenRouter observation
+
+An operator may set `AI_CORE_CAPTURE_OPENROUTER_USAGE=1` before starting an
+environment-configured process. Restart to apply. No other value enables it.
+For embedded Python, pass `Settings(capture_openrouter_usage=True)` to Core
+with your normal settings, or explicitly use `Settings.from_env()`. Use
+`ai-core billing usage --tenant local` in the same trusted environment and
+database after an already authorized chat. Change the tenant to your project
+when applicable. Reading the ledger never sends an inference request.
+
+The observer applies only after an existing free or metered OpenRouter chat
+reservation, including automatic selection and operator profiles. It reuses
+the dispatch ticket as the local event ID. Each separately dispatched retry
+is a new attempt. Concurrent sessions never share stream accumulators.
+Request fields, catalogs and prompts cannot switch this option on. Other
+providers and image generation are outside this capture path. Existing
+project authorization, request budgets and HTTP/MCP output stay unchanged.
+
+[OpenRouter usage accounting](https://openrouter.ai/docs/cookbook/administration/usage-accounting)
+and the [Chat Completions reference](https://openrouter.ai/docs/api_reference/overview)
+describe the source fields. The local outcome adds an openrouter object
+(version 1). No table migration or historical recomputation is needed.
+
+- router_credits records usage.cost as a decimal string. An explicit zero
+  is preserved. Missing costs stay null. is_byok is true, false or null.
+- upstream_inference_cost records the reported upstream number separately.
+  upstream_unit remains null because this adapter cannot verify a currency
+  for that field. [BYOK](https://openrouter.ai/docs/guides/overview/auth/byok)
+  may involve a separate upstream account and router fees. Do not add the
+  fields or infer a USD amount. The snapshot names the requested router
+  model and the observed tier. Its USD quote remains unknown even when
+  credits are reported. No fallback model identity or invoice is inferred.
+- Input and output are the reported prompt and completion totals.
+  Cache reads and writes are input details and reasoning is an output
+  detail. Missing details are omitted, never inferred as zero or added to
+  the totals. No independent cost is derived from these counters.
+- Check openrouter.state. Only observed means a validated report was
+  available. A successful transport can still yield missing, invalid,
+  incomplete or ambiguous accounting. Streaming requires one final usage
+  chunk with finish evidence and a following [DONE]. Duplicate reports,
+  contradictory finish reasons, incomplete streams, invalid counters,
+  deferred multi-turn summaries and malformed prices are not settled.
+  Cancelled or failed attempts remain unresolved. Close abandoned streams.
+- The standard decoder reads decimal numbers directly from the original
+  JSON, independently of the public response decoder. Custom transports
+  must supply exact Decimal or integer charges. Float-only reports are
+  rejected. Amounts have at most 12 integer and 32 fractional digits.
+- Observation is best effort and adds no HTTP requests. A storage failure
+  may leave a pending or absent event with a generic warning. There is no
+  retry or reconciliation. Use opaque project and model identifiers.
+  No prompt, reply, provider response ID, raw packet or key is copied into
+  the shadow ledger. Protect the local database and manage retention.
+- To disable, unset the flag and restart. v1.9.0 can read the additive JSON
+  through the local billing command. Keep the database across rollback.
 
 ## Low-request discovery and daily review
 

@@ -55,6 +55,10 @@ and evidence age without submitting a prompt. Neither command verifies account e
 Run `ai-core pricing list` to inspect reviewed rates. See [quotes and shadow events](docs/PRICING.md)
 for exact usage units and the optional OpenRouter metadata refresh. No automatic charges or live provider calls occur during quotes.
 
+Operators can [observe OpenRouter chat usage](docs/PRICING.md#openrouter-observation)
+with `AI_CORE_CAPTURE_OPENROUTER_USAGE=1`. Off by default. Router credits and
+upstream reports stay separate and never change quotas.
+
 ## Image generation
 
 Run `ai-core image capabilities` offline. The [image guide](docs/IMAGES.md)

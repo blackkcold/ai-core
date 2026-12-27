@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.10.0 — 2026-12-27
+
+- Add opt-in OpenRouter Chat Completions shadow observation, including verified final stream usage. Keep router credits and upstream cost reports separate. No extra requests or dispatch budget changes.
+- Preserve the existing CLI, HTTP/MCP and SDK chat shapes. Extend local shadow outcomes with an optional versioned observation.
+
 ## 1.9.0 — 2026-12-27
 
 - Add offline decimal quotes for reviewed OpenAI and DeepSeek text rates, with explicit windows and unknown outcomes.

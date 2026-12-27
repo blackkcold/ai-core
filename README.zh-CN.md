@@ -52,7 +52,9 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 离线报价与影子核算
 
-运行 `ai-core pricing list` 查看复核过的价格。[接入指南](docs/PRICING.md) 包含报价、按项目记录影子用量及可选的 OpenRouter 批量刷新。报价不联网，不扣款。现有请求不会自动写入影子账本。
+运行 `ai-core pricing list` 查看复核过的价格。[接入指南](docs/PRICING.md) 包含报价、按项目记录影子用量及可选的 OpenRouter 批量刷新。报价不联网，不扣款。默认不写入影子账本。
+
+操作者可设置 `AI_CORE_CAPTURE_OPENROUTER_USAGE=1`，从[已有 OpenRouter 聊天响应](docs/PRICING.md#openrouter-observation)记录用量。平台 credits 和上游报告值分开保存，原有额度不变。
 
 ## 图片生成
 

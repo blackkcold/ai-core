@@ -49,6 +49,7 @@ class Settings:
     search_cache_seconds: int = 3600
     timeout_seconds: int = 20
     command_code_enabled: bool = False
+    capture_openrouter_usage: bool = False
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -92,6 +93,7 @@ class Settings:
             allowed_origins=origins,
             search_cache_seconds=int(os.getenv("AI_CORE_SEARCH_CACHE_SECONDS", "3600")),
             timeout_seconds=int(os.getenv("AI_CORE_TIMEOUT_SECONDS", "20")),
+            capture_openrouter_usage=os.getenv("AI_CORE_CAPTURE_OPENROUTER_USAGE") == "1",
             command_code_enabled=truthy(os.getenv("AI_CORE_ENABLE_COMMAND_CODE", "0")),
         )
         if not 1 <= obj.port <= 65535:

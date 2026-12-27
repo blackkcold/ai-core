@@ -157,6 +157,7 @@ def chat(raw: dict, prompt: str, settings: Settings, store: Store, *,
     gateway = ChatGateway(store, transport or Transport(use_proxy=not local),
                           timeout=max(settings.timeout_seconds, 60),
                           daily_limit=settings.llm_daily_limit,
+                          capture_openrouter_usage=settings.capture_openrouter_usage,
                           free_cloud_daily_limit=settings.free_cloud_daily_limit)
     # Profile attempts include failed local discovery. ChatGateway independently
     # reserves the existing global budget immediately before hosted dispatch.

@@ -12,6 +12,7 @@ import re
 import uuid
 from urllib.parse import quote
 
+from . import router_usage
 from .errors import InvalidRequest, MissingCredential, ProviderUnavailable
 from .models import ModelCatalog, credential_headers
 from .registry import get_provider
@@ -349,7 +350,7 @@ def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
                       "known": isinstance(inp, int) and isinstance(out, int)}}
 
 
-def _stream_objects(proto: str, response):
+def _stream_objects(proto: str, response, *, capture=None):
     """Yield normalized deltas and usage from upstream SSE or NDJSON."""
     received = 0
     event_lines = []
@@ -385,6 +386,8 @@ def _stream_objects(proto: str, response):
             continue
         payload = "\n".join(event_lines)
         event_lines = []
+        if capture is not None:
+            capture.receive(payload, stream=True)
         if payload == "[DONE]":
             break
         try:
@@ -451,7 +454,9 @@ class ChatGateway:
     def __init__(self, store: Store, transport: Transport | None = None, *,
                  timeout=60, daily_limit=0, free_cloud_daily_limit=20,
                  copilot_cli: CopilotCLIAdapter | None = None,
-                 agy_cli: AgyCLIAdapter | None = None, command_code_enabled=False):
+                 agy_cli: AgyCLIAdapter | None = None, command_code_enabled=False,
+                 capture_openrouter_usage=False):
+        self._capture = capture_openrouter_usage
         self.store, self.transport, self.timeout = store, transport or Transport(), timeout
         self.daily_limit = daily_limit  # zero disables ordinary billable cloud requests
         self.free_cloud_daily_limit = free_cloud_daily_limit
@@ -552,13 +557,24 @@ class ChatGateway:
                                metered_proxy=raw.get("_metered_proxy", False))
         usage = None
         status = "failed"
+        capture = router_usage.begin(self._capture, self.store, tenant, ticket, provider, model, raw.get("region"))
         try:
-            payload = self.transport.request_json("POST", url, headers=headers, body=body, timeout=self.timeout)
+            send = self.transport.request_json
+            # Preserve the injection contract for custom transports. Only our
+            # own decoder can supply raw JSON before numeric precision is lost.
+            options = {}
+            if capture and getattr(send, "__func__", None) is Transport.request_json:
+                options["observe_json"] = capture.receive
+            payload = send("POST", url, headers=headers, body=body, timeout=self.timeout, **options)
+            if capture and not options:
+                capture.receive(payload)
             out = _normalized(provider, model, proto, payload)
             usage = out["usage"]
             status = "success"
             return out
         finally:
+            if capture:
+                capture.finish(status)
             if ticket is not None:
                 self.store.finish(ticket, status)
             self.store.record_llm(tenant, provider, model,
@@ -586,12 +602,13 @@ class ChatGateway:
             ticket = self._reserve(tenant, provider, model,
                                    metered_proxy=raw.get("_metered_proxy", False))
             status = "failed"
+            capture = router_usage.begin(self._capture, self.store, tenant, ticket, provider, model, raw.get("region"))
             try:
                 with self.transport.open("POST", url, headers=headers, body=body, timeout=self.timeout) as response:
                     yield {"id": reply_id, "object": "chat.completion.chunk",
                            "provider": provider, "model": model,
                            "choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]}
-                    for event in _stream_objects(proto, response):
+                    for event in _stream_objects(proto, response, capture=capture):
                         if event.get("usage"):
                             for k, v in event["usage"].items():
                                 if isinstance(v, int):
@@ -606,7 +623,14 @@ class ChatGateway:
                                                "delta": event.get("delta", {}),
                                                "finish_reason": event.get("finish_reason")}]}
                     status = "success"
+            except GeneratorExit:
+                if capture:
+                    capture.finish("cancelled", stream=True)
+                    capture = None
+                raise
             finally:
+                if capture:
+                    capture.finish(status, stream=True)
                 if ticket is not None:
                     self.store.finish(ticket, status)
                 self.store.record_llm(tenant, provider, model,

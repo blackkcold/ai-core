@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -78,7 +78,8 @@
     "Installed CLI profile validation, offline doctor, synthetic loopback chat and quota tests on Linux and Windows",
     "Installed image CLI guards and synthetic dispatch on Linux and Windows",
     "Installed offline access doctor on Linux and Windows, plus independent image quota denial",
-    "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI"
+    "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI",
+    "OpenRouter JSON and SSE shadow observation with synthetic usage, cancellation, isolation and installed CLI checks"
   ],
   "defaults": {
     "http_bind": "127.0.0.1:8765",
@@ -99,7 +100,8 @@
     "local_llm_requires_runtime_and_download": true,
     "command_code_enabled": false,
     "signed_catalog_refresh": "explicit host opt-in; no default production URL or key",
-    "image_daily_limit": 0
+    "image_daily_limit": 0,
+    "capture_openrouter_usage": false
   },
   "notes": [
     "Cloud vendor live authentication and paid billing are not tested without credentials",
@@ -117,7 +119,7 @@
     "Operator profile v1 is explicit and local. No remote manifest, endpoint override, credential remapping or automatic fallback.",
     "One metered OpenAI image route for trusted CLI and Python hosts only. Chat tool calls stay inert.",
     "Bundled access evidence is display-only. OpenRouter accepts client function proposals only.",
-    "Only explicit shadow events are recorded. No payments, automatic pricing changes or invoice reconciliation."
+    "Opt-in OpenRouter shadow observation or explicit ledger events only. No payments, automatic pricing changes or invoice reconciliation."
   ],
   "license": "LicenseRef-MITNC-1.0",
   "release_files": [

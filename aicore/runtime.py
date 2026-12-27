@@ -37,6 +37,7 @@ class Core:
         self._gateway = ChatGateway(
             self._store, transport, timeout=max(settings.timeout_seconds, 60),
             daily_limit=settings.llm_daily_limit,
+            capture_openrouter_usage=settings.capture_openrouter_usage,
             free_cloud_daily_limit=settings.free_cloud_daily_limit,
             command_code_enabled=settings.command_code_enabled,
         )
