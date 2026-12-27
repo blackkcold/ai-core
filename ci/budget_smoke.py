@@ -53,6 +53,9 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 11434), L
         assert "already exists" in run("chat", "--attempt", "first", *args, code=2)
         assert "exhausted" in run("chat", "--attempt", "next", *args, code=2)
         assert server.calls == 1
+        assert run("audit")["used"] == 4
+        assert run("rebuild", "--confirmed")["rebuilt"]
+        assert run("audit")["events"] == 3
         assert run("reverse", "--attempt", "first", "--confirmed")["available"] == 5
     finally:
         server.shutdown()

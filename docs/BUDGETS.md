@@ -95,3 +95,43 @@ ai-core budget reverse --project reader --attempt corrected --confirmed
 To disable, stop this entry point. Resolve pending attempts, back up the
 closed DB and keep it through downgrade. v1.11.0 ignores the added tables
 and cannot enforce budgets. Keep controlled traffic stopped until reinstated.
+
+## Journal maintenance since v1.13
+
+Before upgrading, stop workers and back up the closed database. The first
+budget open takes a SQLite write lock to replay all projects and build
+derived tables and indexes in one transaction. Reserve disk space for the
+indexes and rollback journal. Test this once on a copy before busy traffic.
+The old journal and policy columns stay intact. Existing v1.12 inserts also
+fire the new SQLite triggers. A read-only status transaction sees a consistent
+snapshot after initialization. Writers still use BEGIN IMMEDIATE.
+
+```sh
+ai-core budget audit --project reader
+```
+
+This checks event sequences within each attempt and compares reconstructed
+hold details, totals and the last sequence with derived state. The cheap
+dispatch checks use a redundant arithmetic check, latest sequence, trigger
+definitions and outstanding hold sum. They do not replay closed history.
+An audit is local consistency evidence only. Neither it nor the arithmetic
+check authenticates files against a malicious database owner.
+
+Stop traffic on a mismatch. Preserve the original and verify the journal
+against a known good backup. Only for a trusted intact journal with damaged
+derived rows, run on an isolated copy
+
+```sh
+ai-core budget rebuild --project reader --confirmed
+ai-core budget audit --project reader
+```
+
+Rebuild replaces that project's derived rows, leaving events and limits alone.
+An interrupted migration rolls back. Missing triggers, structural damage,
+inconsistent source events or suspected data loss require offline investigation
+and restoration from trusted records. Never reset holds or create an empty
+replacement to unblock dispatch. To downgrade to v1.12, quiesce traffic, audit
+and keep the migrated database including triggers. Re-audit after upgrading.
+v1.12 still scans history. Versions earlier than v1.12 cannot enforce budgets.
+
+See [benchmark data and limitations](BUDGET_BENCH.md).

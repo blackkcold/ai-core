@@ -18,12 +18,12 @@ def parser():
     sub = p.add_subparsers(dest="command", required=True)
     budget = sub.add_parser("budget", help="Explicit local virtual project units")
     actions = budget.add_subparsers(dest="operation", required=True)
-    for op in ("configure", "raise-limit", "status", "chat", "release", "settle", "reverse"):
+    for op in ("configure", "raise-limit", "status", "audit", "rebuild", "chat", "release", "settle", "reverse"):
         cmd = actions.add_parser(op, allow_abbrev=False)
         cmd.add_argument("--project", required=True)
         if op in ("configure", "raise-limit"):
             cmd.add_argument("--ceiling", type=int, required=True)
-        else:
+        elif op not in ("audit", "rebuild"):
             cmd.add_argument("--attempt", required=op != "status")
         if op in ("configure", "chat"):
             cmd.add_argument("--max-output", type=int, required=True)
@@ -33,7 +33,7 @@ def parser():
             cmd.add_argument("--prompt-stdin", action="store_true", required=True)
         if op == "raise-limit":
             cmd.add_argument("--previous", type=int, required=True)
-        if op in ("release", "settle", "reverse"):
+        if op in ("release", "settle", "reverse", "rebuild"):
             cmd.add_argument("--confirmed", action="store_true", required=True)
         if op == "settle":
             cmd.add_argument("--units", type=int, required=True)
@@ -128,6 +128,8 @@ def _budget(args):
     try:
         with closing(Store(path)) as store:
             budget = ProjectBudget(store, args.project)
+            if args.operation in ("audit", "rebuild"):
+                return budget.audit(rebuild=args.operation == "rebuild")
             if args.operation == "configure":
                 budget.configure(args.model, args.ceiling, args.max_output)
             elif args.operation == "raise-limit":
