@@ -13,7 +13,7 @@ import zlib
 from .errors import BudgetExceeded, CoreError, InvalidRequest, MissingCredential, ProviderUnavailable, UpstreamError
 from .models import credential_headers
 from .registry import get_provider
-from .store import Store
+from .store import DuplicateAttempt, Store
 from .transport import Transport
 
 MODEL = "gpt-image-2.6-flare"
@@ -156,8 +156,19 @@ def _decode(payload: dict) -> ImageResult:
     return ImageResult(data)
 
 
+@dataclass
+class _Attempt:
+    """Transient capsule observations. Only the existing attempt row is durable."""
+    project: str
+    request_id: str
+    reserved: bool | None = False
+    dispatched: bool = False
+    validated: bool = False
+
+
 def generate(request: ImageRequest, *, store: Store, transport: Transport, daily_limit: int,
-             approved: bool, free_only: bool, timeout: int, cancel: Event | None) -> ImageResult:
+             approved: bool, free_only: bool, timeout: int, cancel: Event | None,
+             _attempt: _Attempt | None = None) -> ImageResult:
     if type(request) is not ImageRequest:
         raise InvalidRequest("expected a typed image request")
     if approved is not True or free_only is not False:
@@ -171,8 +182,10 @@ def generate(request: ImageRequest, *, store: Store, transport: Transport, daily
     def checkpoint():
         if cancel is not None and cancel.is_set():
             raise ImageCancelled("image generation cancelled")
-        if time.monotonic() >= deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise ImageTimeout("image deadline exceeded")
+        return remaining
 
     checkpoint()
     route = capabilities()
@@ -183,16 +196,32 @@ def generate(request: ImageRequest, *, store: Store, transport: Transport, daily
     body["prompt"] = request.prompt
     headers = credential_headers(get_provider("openai"), key)
     try:
-        ticket = store.reserve(BUCKET, "local", daily_limit)
+        if _attempt is None:
+            ticket = store.reserve(BUCKET, "local", daily_limit)
+        else:
+            identity = f"image.generate:{_attempt.project}:{_attempt.request_id}"
+            _attempt.reserved = None  # interruption may race COMMIT
+            try:
+                ticket = store.reserve(BUCKET, _attempt.project, daily_limit, _attempt_id=identity)
+                _attempt.reserved = True
+            except (DuplicateAttempt, BudgetExceeded):
+                _attempt.reserved = False
+                raise
     except BudgetExceeded:
         raise BudgetExceeded("image daily limit reached") from None
     status = "failed"
     try:
-        checkpoint()
+        remaining = checkpoint()
         try:
+            if _attempt is not None:
+                timeout = min(timeout, remaining)
+                _attempt.dispatched = True
+                status = "unresolved"
             payload = transport.request_json("POST", route["endpoint"], headers=headers,
                                              body=body, timeout=timeout, max_bytes=12_000_000)
             result = _decode(payload)
+            if _attempt is not None:
+                _attempt.validated = True
         except TimeoutError:
             raise ImageTimeout("image request timed out") from None
         except UpstreamError:

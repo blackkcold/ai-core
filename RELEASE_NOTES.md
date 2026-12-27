@@ -1,20 +1,20 @@
-# AI Core v1.15.0 — Public search as an independent capability
+# AI Core v1.16.0 — Reviewed image proposals
 
-## Install and plan offline
+## Install and inspect offline
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.15.0/blackkcold_ai_core-1.15.0-py3-none-any.whl
-ai-core capsule search-example
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.16.0/blackkcold_ai_core-1.16.0-py3-none-any.whl
+ai-core capsule image-example
 ```
 
-## Search with explicit permission
+## An explicit bridge for text models
 
-[Configure a Wikipedia recipe](https://github.com/blackkcold/ai-core/blob/v1.15.0/docs/SEARCH-CAPSULE.md) for Python, CLI or the Node example. The trusted host authorizes a public query, selects a request ceiling and receives deduplicated citations plus a separate evidence receipt. Each invocation can attempt at most one English Wikipedia GET. Result caching is off by default.
+[Review an image proposal](https://github.com/blackkcold/ai-core/blob/v1.16.0/docs/IMAGE-CAPSULE.md) from a complete tool-capable chat reply in Python or submit separately reviewed text through the CLI. Keep image bytes separate from the receipt. The capsule protects one stable project and request ID from repeated dispatch in a durable database.
 
-No daemon, chat model or new runtime dependencies. Private chat remains separate. Existing provider-wide quotas and cooldowns apply. No HTTP or MCP capsule access. Tests use synthetic results. Review Wikimedia terms before use.
+Generation remains disabled by default. The existing image route is metered and requires explicit paid approval, a separate daily attempt limit and credentials. There is no automatic tool execution, new remote API or runtime dependency. Synthetic tests cover the adapter and recovery. Actual billing and account availability remain unknown.
 
-Reinstall v1.14.1 with the same database to roll back. Earlier clients cannot run search recipes. No schema migration is required.
+Retain the database when rolling back to v1.15.0. Direct image callers share the quota but cannot enforce capsule IDs.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.15.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.15.0/LICENSE). Prior releases and third-party material retain their original terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.16.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.16.0/LICENSE). Prior releases and third-party material retain their original terms.

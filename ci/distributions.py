@@ -140,6 +140,8 @@ def smoke(folder, ver):
                        cwd=root, env=env, check=True)
         subprocess.run([python, "-I", ROOT / "ci/image_smoke.py", scripts / ("ai-core" + suffix)],
                        cwd=root, env=env, check=True)
+        subprocess.run([python, "-I", ROOT / "ci/image_capsule_smoke.py", scripts / ("ai-core" + suffix)],
+                       cwd=root, env=env, check=True)
         subprocess.run([python, "-I", ROOT / "ci/budget_smoke.py", scripts / ("ai-core" + suffix)],
                        cwd=root, env=env, check=True)
         subprocess.run([python, "-I", ROOT / "ci/profile_smoke.py", scripts / ("ai-core" + suffix)],
