@@ -1,18 +1,20 @@
-# AI Core v1.14.1 — MCP tool error compatibility
+# AI Core v1.15.0 — Public search as an independent capability
 
-## Install and inspect locally
+## Install and plan offline
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.14.1/blackkcold_ai_core-1.14.1-py3-none-any.whl
-ai-core capsule example --model llama3.2:latest
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.15.0/blackkcold_ai_core-1.15.0-py3-none-any.whl
+ai-core capsule search-example
 ```
 
-## Recoverable tool errors
+## Search with explicit permission
 
-Modern MCP 2026-07-28 clients now receive `resultType: "complete"` and server metadata with handled `isError: true` tool results. Legacy results and protocol errors keep their previous shape. No state migration or new runtime dependencies. Reinstalling v1.14.0 restores the missing discriminator bug.
+[Configure a Wikipedia recipe](https://github.com/blackkcold/ai-core/blob/v1.15.0/docs/SEARCH-CAPSULE.md) for Python, CLI or the Node example. The trusted host authorizes a public query, selects a request ceiling and receives deduplicated citations plus a separate evidence receipt. Each invocation can attempt at most one English Wikipedia GET. Result caching is off by default.
 
-[Reproduce the installed CLI, Node, Python and TypeScript probes](https://github.com/blackkcold/ai-core/blob/v1.14.1/docs/INTEROP.md). Capsule execution remains local and explicitly budgeted. HTTP Chat Completions supports a subset. The SDK probes use simulated providers.
+No daemon, chat model or new runtime dependencies. Private chat remains separate. Existing provider-wide quotas and cooldowns apply. No HTTP or MCP capsule access. Tests use synthetic results. Review Wikimedia terms before use.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.14.1/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.14.1/LICENSE). Prior releases and third-party material retain their original terms.
+Reinstall v1.14.1 with the same database to roll back. Earlier clients cannot run search recipes. No schema migration is required.
+
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.15.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.15.0/LICENSE). Prior releases and third-party material retain their original terms.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.0 — 2026-12-27
+
+- Add an opt-in English Wikipedia recipe for trusted Python and CLI hosts with a Node example. Reuse Search Core events, quotas and evidence without loading a chat model. Guard duplicate dispatches in the existing SQLite transaction.
+
 ## 1.14.1 — 2026-12-27
 
 - Include the required completion discriminator and server metadata on recoverable MCP 2026-07-28 tool errors. Preserve legacy results and JSON-RPC errors. Add installed stdio checks and isolated SDK examples.

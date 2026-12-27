@@ -134,6 +134,8 @@ def smoke(folder, ver):
                     raise ValueError("Installed MCP ping failed")
             if not (root / "ledger.sqlite3").is_file():
                 raise ValueError("Missing persistent ledger")
+        subprocess.run([python, "-I", ROOT / "ci/search_capsule_smoke.py", scripts / ("ai-core" + suffix)],
+                       cwd=root, env=env, check=True)
         subprocess.run([python, "-I", ROOT / "ci/mcp_smoke.py", scripts / ("ai-core-mcp" + suffix)],
                        cwd=root, env=env, check=True)
         subprocess.run([python, "-I", ROOT / "ci/image_smoke.py", scripts / ("ai-core" + suffix)],

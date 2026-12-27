@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.14.1",
+  "version": "1.15.0",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -47,6 +47,9 @@
     "ai-core capsule plan",
     "ai-core capsule doctor",
     "ai-core capsule invoke",
+    "ai-core capsule search-example",
+    "ai-core capsule search",
+    "aicore.capsule.search",
     "aicore.capsule.invoke",
     "ai-core budget",
     "ai-core budget audit",
@@ -92,6 +95,7 @@
     "Installed candidate catalog on Linux and Windows, daily review fixtures and last-good retention",
     "Legacy journal migration, rollback, concurrent initialization, replay and installed audit CLI",
     "Installed modern and legacy MCP stdio tool success, handled errors and JSON-RPC errors",
+    "Installed public search recipe CLI and Python with synthetic Wikipedia, evidence, consent and quota checks",
     "Installed private chat capsule CLI and Python from empty directories plus offline planning and interruption tests",
     "Virtual reservations, crash recovery, isolation and installed loopback CLI on Linux and Windows",
     "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI",
@@ -117,7 +121,7 @@
     "command_code_enabled": false,
     "signed_catalog_refresh": "explicit host opt-in; no default production URL or key",
     "image_daily_limit": 0,
-    "capsule": "preview-1, dedicated local chat only with explicit project binding",
+    "capsule": "preview-1, dedicated local chat and separately authorized public Wikipedia search",
     "virtual_project_budget": "off, dedicated local budget entrypoints only",
     "capture_openrouter_usage": false
   },
