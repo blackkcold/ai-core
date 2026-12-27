@@ -28,7 +28,7 @@ def _unique(pairs):
     return result
 
 
-def load_profile(path: str | Path) -> dict:
+def _load_document(path: str | Path) -> dict:
     """Read exactly one bounded, local operator file. No URL or include mechanism."""
     if str(path).replace("\\", "/").startswith("//") or "://" in str(path):
         raise InvalidRequest("expected a local profile file")
@@ -43,6 +43,11 @@ def load_profile(path: str | Path) -> dict:
         raw = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_unique)
     except (OSError, ValueError, RecursionError):
         raise InvalidRequest("cannot read UTF-8 profile JSON") from None
+    return raw
+
+
+def load_profile(path: str | Path) -> dict:
+    raw = _load_document(path)
     _resolve(raw)
     return raw
 

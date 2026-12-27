@@ -16,6 +16,19 @@ from .search import list_search_providers
 def parser():
     p = argparse.ArgumentParser(prog="ai-core", description="Shared AI provider and search toolkit")
     sub = p.add_subparsers(dest="command", required=True)
+    capsule = sub.add_parser("capsule", help="Preview a private local chat recipe")
+    commands = capsule.add_subparsers(dest="operation", required=True)
+    example = commands.add_parser("example", allow_abbrev=False)
+    example.add_argument("--model", required=True)
+    example.add_argument("--max-output", type=int, default=64)
+    for op in ("plan", "doctor", "invoke"):
+        cmd = commands.add_parser(op, allow_abbrev=False)
+        cmd.add_argument("file")
+        if op == "invoke":
+            cmd.add_argument("--project", required=True)
+            cmd.add_argument("--request-id", required=True)
+            cmd.add_argument("--timeout", type=int, default=60)
+            cmd.add_argument("--prompt-stdin", action="store_true", required=True)
     budget = sub.add_parser("budget", help="Explicit local virtual project units")
     actions = budget.add_subparsers(dest="operation", required=True)
     for op in ("configure", "raise-limit", "status", "audit", "rebuild", "chat", "release", "settle", "reverse"):
@@ -235,6 +248,11 @@ def _profile(args):
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        if args.command == "capsule":
+            from .capsule import command
+            result = command(args)
+            print(json.dumps(result, indent=2))
+            return 2 if args.operation == "invoke" and result["receipt"]["status"] != "completed" else 0
         if args.command == "budget":
             print(json.dumps(_budget(args), indent=2))
             return 0

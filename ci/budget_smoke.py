@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from time import perf_counter
 
 
 class Local(BaseHTTPRequestHandler):
@@ -20,6 +21,7 @@ class Local(BaseHTTPRequestHandler):
 
     def do_GET(self):
         assert self.path == "/api/tags"
+        self.server.lookups += 1
         self.send({"models": [{"name": "fixture:latest"}]})
 
     def do_POST(self):
@@ -40,9 +42,62 @@ def run(op, *args, code=0):
     return json.loads(result.stdout) if result.stdout else result.stderr
 
 
+def check_capsules(server):
+    # Both examples use a fresh working directory and only the installed wheel.
+    for kind in ("cli", "embedded"):
+        with tempfile.TemporaryDirectory() as root:
+            start = perf_counter()
+            previous = server.calls, server.lookups
+            env = dict(os.environ, AI_CORE_STATE_DB=str(Path(root) / "demo.db"))
+
+            def cli(*args, code=0):
+                result = subprocess.run([sys.argv[1], *args], cwd=root, env=env, text=True,
+                                        input="demo-input", capture_output=True, timeout=20)
+                if result.returncode != code:
+                    raise RuntimeError(result.stderr)
+                return json.loads(result.stdout)
+
+            if kind == "cli":
+                recipe = cli("capsule", "example", "--model", "fixture:latest", "--max-output", "4")
+                Path(root, "recipe.json").write_text(json.dumps(recipe), encoding="utf-8-sig")
+                assert cli("capsule", "doctor", "recipe.json")["availability"] == "unknown"
+                assert not Path(root, "demo.db").exists()
+                cli("budget", "configure", "--project", "demo", "--model", "fixture:latest",
+                    "--ceiling", "10", "--max-output", "4")
+                args = ("capsule", "invoke", "recipe.json", "--project", "demo", "--request-id",
+                        "job-1", "--prompt-stdin")
+                result = cli(*args)
+                first = perf_counter() - start
+                assert cli(*args, code=2)["receipt"]["status"] == "duplicate"
+            else:
+                script = """
+from aicore import capsule
+from aicore.budget import ProjectBudget
+from aicore.store import Store
+from contextlib import closing
+import json, os
+recipe = capsule.example("fixture:latest", 4)
+assert capsule.plan(recipe)["requests"] == 0
+assert not os.path.exists(os.environ["AI_CORE_STATE_DB"])
+with closing(Store(os.environ["AI_CORE_STATE_DB"])) as store:
+    budget = ProjectBudget(store, "demo")
+    budget.configure("fixture:latest", 10, 4)
+    print(json.dumps(capsule.invoke(recipe, "demo-input", budget=budget, request_id="job-1")))
+"""
+                result = json.loads(subprocess.check_output([sys.executable, "-I", "-c", script],
+                                                            cwd=root, env=env, timeout=20))
+                first = perf_counter() - start
+            receipt = result["receipt"]
+            assert result["output"] == "fixture" and receipt["status"] == "completed"
+            assert receipt["settled_units"] == 4 and receipt["attempts"] == 1
+            assert cli("budget", "audit", "--project", "demo")["used"] == 4
+            assert server.calls == previous[0] + 1 and server.lookups == previous[1] + 1
+            print(f"Installed capsule {kind} first result {first:.3f}s, one local GET and POST", flush=True)
+
+
 with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 11434), Local) as server:
     os.environ["AI_CORE_STATE_DB"] = str(Path(folder) / "test.db")
-    server.calls = 0
+    server.calls = server.lookups = 0
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     try:
@@ -57,6 +112,7 @@ with tempfile.TemporaryDirectory() as folder, HTTPServer(("127.0.0.1", 11434), L
         assert run("rebuild", "--confirmed")["rebuilt"]
         assert run("audit")["events"] == 3
         assert run("reverse", "--attempt", "first", "--confirmed")["available"] == 5
+        check_capsules(server)
     finally:
         server.shutdown()
         worker.join()

@@ -32,6 +32,10 @@ def amount(value, maximum=LIMIT):
     return value
 
 
+class _DuplicateAttempt(InvalidRequest):
+    pass
+
+
 class ProjectBudget:
     """One durable project. Keep management methods in the trusted operator process."""
 
@@ -138,14 +142,16 @@ class ProjectBudget:
             VALUES(?,?,?,?,?,?,?)""", (self.project, attempt, op, held, used, reported,
                                        int(self.store.clock())))
 
-    def _reserve(self, attempt, maximum):
+    def _reserve(self, attempt, maximum, *, expected_model=None):
         identifier(attempt)
         with self._transaction() as db:
             balance = self._balance(db)
+            require(expected_model is None or balance["model"] == expected_model)
             require(amount(maximum, 8192) <= balance["max_output"])
             if db.execute("SELECT 1 FROM virtual_events WHERE project=? AND attempt=?",
                           (self.project, attempt)).fetchone():
-                raise InvalidRequest("attempt already exists, inspect its history")
+                conflict = _DuplicateAttempt if expected_model is not None else InvalidRequest
+                raise conflict("attempt already exists, inspect its history")
             if db.execute("""SELECT 1 FROM virtual_events e WHERE project=? AND op='overrun'
                     AND NOT EXISTS (SELECT 1 FROM virtual_events WHERE project=? AND op='settle'
                                     AND attempt=e.attempt)""",
@@ -199,11 +205,17 @@ class ProjectBudget:
         self._transition(attempt, operation, units)
 
     def chat(self, attempt, prompt, *, max_output):
+        return self._chat(attempt, prompt, max_output=max_output)
+
+    def _chat(self, attempt, prompt, *, max_output, guard=None):
         require(type(prompt) is str and prompt.strip() and len(prompt) <= 65536)
-        model = self._reserve(attempt, max_output)
+        model = self._reserve(attempt, max_output, expected_model=guard.model if guard else None)
         transport = None
         try:
-            transport = _LocalCall(self, attempt, model, max_output)
+            if guard:
+                guard.reserved = True
+                guard.check()
+            transport = _LocalCall(self, attempt, model, max_output, guard)
             gateway = ChatGateway(self.store, transport)
             result = gateway.chat({"provider": PROVIDER, "model": model, "max_tokens": max_output,
                                    "messages": [{"role": "user", "content": prompt}]},
@@ -221,7 +233,8 @@ class ProjectBudget:
 class _LocalCall(Transport):
     """One exact local call, without environment proxies, redirects or stream retries."""
 
-    def __init__(self, budget, attempt, model, maximum):
+    def __init__(self, budget, attempt, model, maximum, guard=None):
+        self.guard = guard
         super().__init__(use_proxy=False)
         self.budget, self.attempt = budget, attempt
         self.model, self.maximum = model, maximum
@@ -231,6 +244,8 @@ class _LocalCall(Transport):
         require(not self.started)
         if method == "GET":
             require(url == BASE + "/api/tags")
+            if self.guard:
+                self.guard.before(options, "discovery")
             listing = super().request_json(method, url, observe_json=_strict, **options)
             rows = listing.get("models")
             require(type(rows) is list)
@@ -243,12 +258,16 @@ class _LocalCall(Transport):
         require(method == "POST" and url == BASE + "/api/chat" and body["model"] == self.model
                 and body["stream"] is False and body["options"] == {"num_predict": self.maximum})
         self.budget._transition(self.attempt, "dispatch")
+        if self.guard:
+            self.guard.before(options, "dispatch")
         self.started = True
         data = super().request_json(method, url, observe_json=_strict, **options)
         require(data.get("done") is True and data.get("model") == self.model and not data.get("error")
                 and isinstance(data.get("message"), dict) and data["message"].get("role") == "assistant")
         for key in ("prompt_eval_count", "eval_count"):
             require(type(data.get(key)) is int and 0 <= data[key] < MAX_REPORT)
+        if self.guard:
+            self.guard.observe(data)
         self.completed = True
         return data
 
