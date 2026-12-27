@@ -109,6 +109,22 @@ class MCPTests(unittest.TestCase):
             "arguments": {"url": "https://example.org/"}})["result"]
         self.assertEqual(search["resultType"], "complete")
 
+    def test_recoverable_tool_error_uses_negotiated_result(self):
+        meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {}}
+        call = {"name": "chat", "arguments": {"messages": []}}
+        legacy = self.call("tools/call", call)["result"]
+        modern = self.call("tools/call", {**call, "_meta": meta})["result"]
+        self.assertEqual(set(legacy), {"content", "isError"})
+        self.assertTrue(legacy["isError"])
+        self.assertEqual(modern.pop("resultType"), "complete")
+        self.assertEqual(modern.pop("_meta")["io.modelcontextprotocol/serverInfo"]["name"], "ai-core")
+        self.assertEqual(legacy, modern)
+        with patch.object(self.mcp, "call_tool", side_effect=RuntimeError("hidden")):
+            reply = self.call("tools/call", {**call, "_meta": meta})
+        self.assertEqual(reply, {"id": 10, "jsonrpc": "2.0",
+                                 "error": {"code": -32603, "message": "internal error"}})
+
     def test_modern_version_guard(self):
         req = {"jsonrpc": "2.0", "id": 12, "method": "tools/list",
                "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2099-01-01",

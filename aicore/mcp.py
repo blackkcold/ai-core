@@ -145,21 +145,22 @@ class MCPServer:
             else:
                 return {"jsonrpc": "2.0", "id": ident,
                         "error": {"code": -32601, "message": "unknown JSON-RPC method"}}
-            if modern and method != "server/discover":
-                result["resultType"] = "complete"
-                result["_meta"] = {"io.modelcontextprotocol/serverInfo": {
-                    "name": "ai-core", "version": __version__}}
-            return {"jsonrpc": "2.0", "id": ident, "result": result}
         except (CoreError, KeyError, TypeError, ValueError) as exc:
             message = str(exc) if isinstance(exc, CoreError) else "invalid parameters"
             if method == "tools/call":
                 result = {"content": [{"type": "text", "text": message}], "isError": True}
-                return {"jsonrpc": "2.0", "id": ident, "result": result}
-            return {"jsonrpc": "2.0", "id": ident,
-                    "error": {"code": -32602, "message": message}}
+            else:
+                return {"jsonrpc": "2.0", "id": ident,
+                        "error": {"code": -32602, "message": message}}
         except Exception:
             return {"jsonrpc": "2.0", "id": ident,
                     "error": {"code": -32603, "message": "internal error"}}
+
+        if modern and method != "server/discover":
+            result["resultType"] = "complete"
+            result["_meta"] = {"io.modelcontextprotocol/serverInfo": {
+                "name": "ai-core", "version": __version__}}
+        return {"jsonrpc": "2.0", "id": ident, "result": result}
 
 
 def main():

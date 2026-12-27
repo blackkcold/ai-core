@@ -1,6 +1,6 @@
 {
   "name": "AI Core",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "release_date": "2026-12-27",
   "api_version": "v1",
   "providers": {
@@ -91,6 +91,7 @@
     "Installed offline access doctor on Linux and Windows, plus independent image quota denial",
     "Installed candidate catalog on Linux and Windows, daily review fixtures and last-good retention",
     "Legacy journal migration, rollback, concurrent initialization, replay and installed audit CLI",
+    "Installed modern and legacy MCP stdio tool success, handled errors and JSON-RPC errors",
     "Installed private chat capsule CLI and Python from empty directories plus offline planning and interruption tests",
     "Virtual reservations, crash recovery, isolation and installed loopback CLI on Linux and Windows",
     "Offline price arithmetic, single-flight metadata fixtures, tenant-scoped shadow events and installed pricing CLI",

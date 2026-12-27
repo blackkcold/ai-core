@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1 — 2026-12-27
+
+- Include the required completion discriminator and server metadata on recoverable MCP 2026-07-28 tool errors. Preserve legacy results and JSON-RPC errors. Add installed stdio checks and isolated SDK examples.
+
 ## 1.14.0 — 2026-12-27
 
 - Preview chat.private recipes with zero-network planning, one guarded Ollama invocation and a separate receipt in Python and the CLI. Keep existing profile and network entry points independent.
