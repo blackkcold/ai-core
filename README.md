@@ -7,7 +7,15 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-A lightweight, source-available AI integration core for multiple applications.
+A lightweight, source-available AI integration core for multiple applications: an embeddable Python SDK, local MCP server, CLI and REST model gateway for chat, search and image capabilities.
+
+## Choose your integration path
+
+- **Build an app or agent without another service:** embed `aicore.Core` in a Python process; use the [integration guide](docs/INTEGRATION.md#embed-the-python-runtime-no-http-server).
+- **Give an existing agent web search and model tools:** connect the local [MCP stdio server](docs/INTEGRATION.md#local-mcp-for-agents), or run the CLI for a one-time task. Listing providers is offline; real web queries require network access and respect provider quotas.
+- **Keep model routing private or cost-bounded:** combine a local Ollama / LM Studio model, [virtual budgets](docs/BUDGETS.md), [advisory pricing](docs/PRICING.md) and [capability recipes](docs/BUNDLES.md). A displayed model ID or free-tier label is not account entitlement or a promise of free inference.
+
+This is a library and capability runtime, not a hosted inference service or a mandatory management UI. It does not install a model, enable paid inference or execute a model's proposed tools on your behalf.
 
 ## Features
 

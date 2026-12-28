@@ -59,6 +59,93 @@ Categories: `general`, `research`, `news`, `developer`, `books`. Paid/API-key so
 
 OpenAPI: `/openapi.json`; stdio MCP: `ai-core-mcp`. Model tool calls are returned as inert data; a consuming application must authorize, log and execute them separately. Do not execute retrieved page content.
 
+### Local MCP for agents
+
+Use the verified wheel from [GitHub Releases](https://github.com/blackkcold/ai-core/releases/latest)
+and the [install and checksum instructions](DISTRIBUTIONS.md). There is no
+PyPI package published by this workflow. The stdio entry point is
+`ai-core-mcp` (or `python -m aicore.mcp` in the same environment). No
+separate HTTP service is needed.
+
+For an MCP-compatible agent host, set its local stdio command to the absolute
+Python executable in your verified AI Core virtual environment. Example
+configuration for hosts using an `mcpServers` map (adapt the keys to your host):
+
+```json
+{
+  "mcpServers": {
+    "ai-core": {
+      "command": "/absolute/path/to/venv/bin/python",
+      "args": ["-m", "aicore.mcp"],
+      "env": {"AI_CORE_STATE_DB": ":memory:"}
+    }
+  }
+}
+```
+
+On Windows, use the corresponding absolute `Scripts\\python.exe` path.
+The example is for inspection only: it uses an in-memory database, not a
+persistent tenant quota ledger. Do not use this configuration for real
+metered calls. Review the environment passed to the subprocess, and do not
+inherit vendor credentials or enable paid routes before authorizing them.
+
+**First verification, no provider request:** with the installed wheel in the
+active Python environment, the following standard-library smoke check runs a
+local stdio subprocess, initializes it, lists the tools and calls the static
+`list_providers` tool. It does not inherit vendor API keys.
+
+```python
+import json
+import os
+import subprocess
+import sys
+
+env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP")
+       if k in os.environ}
+env["AI_CORE_STATE_DB"] = ":memory:"
+messages = [
+    {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+        "protocolVersion": "2025-03-26", "capabilities": {},
+        "clientInfo": {"name": "local-smoke", "version": "1"}}},
+    {"jsonrpc": "2.0", "method": "notifications/initialized"},
+    {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+    {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {
+        "name": "list_providers", "arguments": {}}},
+]
+result = subprocess.run(
+    [sys.executable, "-B", "-m", "aicore.mcp"], env=env,
+    input="\n".join(map(json.dumps, messages)) + "\n",
+    capture_output=True, text=True, check=True, timeout=15,
+)
+replies = {reply["id"]: reply for reply in map(json.loads, result.stdout.splitlines())}
+assert replies[1]["result"]["serverInfo"]["name"] == "ai-core"
+assert "list_providers" in {t["name"] for t in replies[2]["result"]["tools"]}
+assert replies[3]["result"]["isError"] is False
+print(replies[1]["result"]["serverInfo"])
+print([t["name"] for t in replies[2]["result"]["tools"]])
+```
+
+The v1.18.0 wheel was checked with this local stdio flow and returned eight
+tools, 26 model Provider profiles and 19 search sources. The exact version
+and configured capabilities may change; the result proves local discovery
+and static inspection, not upstream availability or an inference result.
+
+- `list_providers` is the static entry; `list_models` and
+  `list_model_reference` may fetch metadata; `free_models` can check
+  local/runtime readiness. Do not use the latter three as offline assertions.
+- `web_search` and `web_fetch` access external sources. `chat` may
+  contact a configured provider; look up the exact model, access conditions
+  and approved budget first. Tool proposals in chat responses are inert.
+- `generate_setup` produces client examples; review the resulting code
+  before use. Image submission, budget administration and capsule execution
+  are not exposed as MCP tools in v1.18.0; see the Python and CLI guides.
+
+The [official signed identity directory](../catalog/README.md) is a separate,
+explicitly opted-in advisory feed. It does not grant provider access or change
+routing/billing. This is a local MCP setup, not a public endpoint or automatic
+installation from an external MCP registry.
+
+
 ### Embed the Python runtime (no HTTP server)
 
 Use `from aicore import Core, Settings, new_session_id`. Reuse one `Core` per

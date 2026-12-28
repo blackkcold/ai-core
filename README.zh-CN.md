@@ -7,7 +7,15 @@
 
 [English](README.md) · **简体中文**
 
-基于 MITNC-1.0 许可的轻量级、跨应用 AI 模型与网络搜索统一接入核心。
+基于 MITNC-1.0 许可的轻量级、跨应用 AI 统一能力内核：提供可嵌入 Python SDK、本地 MCP Server、CLI 和 REST 模型网关，可用于多模型对话、网络搜索和生图能力接入。
+
+## 按你的使用场景接入
+
+- **为现有软件接入 AI，不额外运行服务**：在 Python 进程中嵌入 `aicore.Core`，参见[集成指南](docs/INTEGRATION.md#embed-the-python-runtime-no-http-server)。
+- **给已有 Agent 增加搜索工具或模型发现能力**：连接[本地 MCP stdio](docs/INTEGRATION.md#local-mcp-for-agents)，也可一次性使用 CLI。Provider 清单可离线读取；实际网络搜索需联网并受来源额度限制。
+- **需要本地推理与成本约束**：本地 Ollama / LM Studio 配合[项目虚拟额度](docs/BUDGETS.md)、[参考价格](docs/PRICING.md)和[能力配方](docs/BUNDLES.md)。已列出的模型 ID 或免费档标签并不代表账户一定可用、免费或能够调用。
+
+这是能力库和运行时，不是代运营模型平台或强制管理后台。不会代你安装模型、打开付费推理或执行模型提议的工具。
 
 ## 核心能力
 
