@@ -140,6 +140,79 @@ and static inspection, not upstream availability or an inference result.
   before use. Image submission, budget administration and capsule execution
   are not exposed as MCP tools in v1.18.0; see the Python and CLI guides.
 
+#### Host-specific local MCP configuration
+
+The preceding `mcpServers` map is a generic example, not the native
+configuration format of every host. Both examples below require the verified
+wheel in an existing, isolated Python 3.11+ virtual environment. Replace the
+placeholder with that environment's **absolute** Python executable path.
+Do not copy credentials into these examples, overwrite an existing host
+configuration, or add a remote URL. These are manually reviewed local
+connections, not a listing in an MCP registry.
+
+**Codex — start with a single static tool.** In a clean test profile, add a
+new server section (choose an unused name) to the host's `config.toml`:
+
+```toml
+[mcp_servers.ai-core]
+command = "/absolute/path/to/venv/bin/python"
+args = ["-B", "-m", "aicore.mcp"]
+enabled_tools = ["list_providers"]
+
+[mcp_servers.ai-core.env]
+AI_CORE_STATE_DB = ":memory:"
+```
+
+Use `codex mcp get ai-core --json` to verify stdio command, arguments and the
+single-tool allowlist before opening a session. To remove this new test entry,
+use `codex mcp remove ai-core`; do not delete an existing unrelated server.
+The installed v1.18.0 release wheel was additionally tested with Codex
+`0.172.0-alpha.2` in a temporary profile with no provider credentials and
+network isolation: the native app-server MCP inventory initialized
+`ai-core` v1.18.0 and exposed only `list_providers` with no catalog error.
+This verifies host discovery and the allowlist. The in-thread native call was
+not completed because the nested sandbox could not start in that isolated
+network namespace. The standalone stdio call above separately verifies the
+static tool result. No AI turn or Internet search was performed. See the
+[Codex MCP guide](https://developers.openai.com/codex/mcp) and
+[configuration reference](https://developers.openai.com/codex/config-reference).
+
+**OpenCode v2 — review the server before enabling it.** The current
+[OpenCode MCP configuration](https://opencode.ai/docs/mcp-servers) uses
+`mcp.servers`, not a top-level host-agnostic `mcpServers` map. Its v2 local
+connection has an array command and inherits the host environment. In a
+separate test project, merge this new entry into `opencode.json(c)`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "ai-core": {
+        "type": "local",
+        "command": ["/absolute/path/to/venv/bin/python", "-B", "-m", "aicore.mcp"],
+        "environment": {"AI_CORE_STATE_DB": ":memory:"},
+        "disabled": true,
+        "protocol": "legacy"
+      }
+    }
+  }
+}
+```
+
+The example is intentionally disabled: OpenCode normally connects
+automatically and inherits the surrounding environment. Use a clean profile
+without vendor keys, review the available tools and permissions, and run the
+standalone smoke check before setting `disabled` to `false`. Then inspect
+`opencode mcp list`. The v2 JSON example was checked against the
+[official configuration schema](https://opencode.ai/config.json); it has not
+been loaded in an actual OpenCode process in this validation. Older OpenCode
+versions use different configuration keys; check the host version.
+
+中文提示：Codex 示例只暴露离线的 `list_providers`，OpenCode v2 示例默认
+禁用；均需先安装并验证本地 wheel、核对绝对路径、准备不含供应商密钥的隔离环境，
+再由使用者明确接入。不改变真实计费数据库，不自动执行搜索、模型调用或付费操作。
+
 The [official signed identity directory](../catalog/README.md) is a separate,
 explicitly opted-in advisory feed. It does not grant provider access or change
 routing/billing. This is a local MCP setup, not a public endpoint or automatic
