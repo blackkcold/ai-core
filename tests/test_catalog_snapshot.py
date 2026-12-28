@@ -5,7 +5,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from aicore.catalog_snapshot import CatalogError, SignedCatalog, sign_snapshot
+from aicore.catalog_snapshot import CatalogError, SignedCatalog, _verify, sign_snapshot
 from aicore.errors import ProviderUnavailable
 from aicore.registry import get_provider
 from aicore.store import Store
@@ -42,7 +42,8 @@ class TestCatalogSnapshot(unittest.TestCase):
     def setUp(self):
         self.key = Ed25519PrivateKey.generate()
         self.public = self.key.public_key().public_bytes_raw()
-        self.store = Store()
+        self.now = 1800000000
+        self.store = Store(clock=lambda: self.now)
         self.addCleanup(self.store.close)
         self.transport = Fixture()
         self.catalog = SignedCatalog(self.store, url=URL, public_key=self.public,
@@ -59,6 +60,7 @@ class TestCatalogSnapshot(unittest.TestCase):
         self.assertFalse(response["account_entitlement_verified"])
         self.assertEqual(self.transport.calls, [("GET", URL, {"timeout": 10, "max_bytes": 512_000})])
         self.assertEqual(get_provider("command-code").base_url, BASE)
+        self.now += 3600
         self.assertEqual(self.catalog.refresh()["status"], "unchanged")
 
     def test_network_signature_schema_and_channel_failures_keep_last_good(self):
@@ -75,6 +77,7 @@ class TestCatalogSnapshot(unittest.TestCase):
                           self._raw_signed(bad_revision), self._raw_signed(hostile),
                           self._raw_signed(b'{"schema_version":1,"schema_version":1}')):
             with self.subTest(candidate=candidate):
+                self.now += 86400
                 self.transport.envelope = candidate
                 result = self.catalog.refresh()
                 self.assertEqual((result["revision"], result["status"]), (2, "refresh_rejected"))
@@ -90,6 +93,7 @@ class TestCatalogSnapshot(unittest.TestCase):
                            ("cost", 0), ("capability", "image.generate")):
             candidate = payload(1)
             candidate["models"][0][key] = value
+            self.now += 86400
             self.transport.envelope = self._raw_signed(candidate)
             self.assertEqual(self.catalog.refresh()["status"], "refresh_rejected")
 
@@ -105,27 +109,29 @@ class TestCatalogSnapshot(unittest.TestCase):
     def test_rollback_and_equivocation_after_restart(self):
         with tempfile.TemporaryDirectory() as directory:
             filename = str(Path(directory) / "catalog.sqlite")
-            store = Store(filename)
+            store = Store(filename, clock=lambda: self.now)
             try:
                 catalog = SignedCatalog(store, url=URL, public_key=self.public, transport=self.transport)
                 self.transport.envelope = sign_snapshot(payload(4), self.key)
                 self.assertEqual(catalog.refresh()["status"], "updated")
             finally:
                 store.close()
-            second = Store(filename)
+            second = Store(filename, clock=lambda: self.now)
             try:
                 catalog = SignedCatalog(second, url=URL, public_key=self.public, transport=self.transport)
                 for bad in (payload(3), payload(4, "same-revision-other-content")):
+                    self.now += 86400
                     self.transport.envelope = sign_snapshot(bad, self.key)
                     self.assertEqual(catalog.refresh()["status"], "revision_rejected")
                     self.assertEqual(catalog.read()["models"], payload(4)["models"])
+                self.now += 86400
                 self.transport.envelope = sign_snapshot(payload(5, "restored-old-model"), self.key)
                 self.assertEqual(catalog.refresh()["status"], "updated")
                 self.assertEqual(catalog.read()["revision"], 5)
             finally:
                 second.close()
 
-    def test_parallel_refresh_persists_highest_revision(self):
+    def test_parallel_accept_persists_highest_revision(self):
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory) / "catalog.sqlite")
             stores = [Store(path) for _ in range(4)]
@@ -135,8 +141,15 @@ class TestCatalogSnapshot(unittest.TestCase):
                     source.envelope = sign_snapshot(payload(revision), self.key)
                 catalogs = [SignedCatalog(store, url=URL, public_key=self.public, transport=source)
                             for store, source in zip(stores, sources)]
+                # Simulate concurrent verified writers including pre-TTL installations.
+                def accept(i):
+                    envelope = sources[i].envelope
+                    snapshot, digest = _verify(envelope, self.public, "stable")
+                    return stores[i].catalog_accept(catalogs[i]._scope, snapshot["revision"],
+                                                    digest, json.dumps(envelope))
+
                 with ThreadPoolExecutor(max_workers=4) as pool:
-                    list(pool.map(SignedCatalog.refresh, reversed(catalogs)))
+                    list(pool.map(accept, reversed(range(4))))
                 self.assertEqual([catalog.read()["revision"] for catalog in catalogs], [4] * 4)
             finally:
                 for store in stores:

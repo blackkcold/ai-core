@@ -1,20 +1,21 @@
-# AI Core v1.17.0 — One file for independent capabilities
+# AI Core v1.18.0 — Shared signed catalog refresh
 
 ## Install and inspect offline
 
 In a Python 3.11+ virtual environment run
 
 ```sh
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.17.0/blackkcold_ai_core-1.17.0-py3-none-any.whl
-ai-core capsule bundle-example --model llama3.2:latest
+python -m pip install "cryptography>=46"
+python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.18.0/blackkcold_ai_core-1.18.0-py3-none-any.whl
+python -c "from aicore.catalog_snapshot import SignedCatalog"
 ```
 
-## Configure once
+## Opt-in display metadata
 
-Save the example as UTF-8 app.json and run `ai-core capsule doctor app.json`. Omit --model and its value for a search and image declaration without chat. [Python, CLI and Node examples](https://github.com/blackkcold/ai-core/blob/v1.17.0/docs/BUNDLES.md) use the existing capability-specific paths.
+[Use the existing host API](https://github.com/blackkcold/ai-core/blob/v1.18.0/docs/INTEGRATION.md#optional-online-model-metadata-separate-from-routing) with a pinned key and trusted HTTPS source. Offline reads send zero requests. Explicit refreshes share one request per scope and interval in a common SQLite file. Concurrent or early calls return immediately with status deferred and local data. The default interval is one hour. A failed request can extend the wait.
 
-The optional local preview adds no runtime dependency or new network permission. The host retains control of public query consent, paid image approval and separate budgets. Offline inspection cannot verify model or account availability. Tests use local and synthetic services.
+A conditional 304 counts as a request. Local age is separate from successful revalidation. Schema v1 has no signed expiry. No production source, background task, credentials or model access are enabled. The optional verifier is unchanged. Tests use synthetic signed data and loopback.
 
-For rollback, save the individual recipes from the array and use them with v1.16.1. Keep the database and intent IDs.
+Keep the database on rollback to v1.17.0. Older writers can still fetch per call and cannot coordinate with new ones. Upgrade all refreshers for the shared request bound.
 
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.17.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.17.0/LICENSE). Prior releases and third-party material retain their original terms.
+[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.18.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.18.0/LICENSE). Prior releases and third-party material retain their original terms.

@@ -7,11 +7,14 @@ import binascii
 import copy
 import hashlib
 import json
+import math
 import re
+import uuid
+from http.client import HTTPException
 from importlib.resources import files
 from urllib.parse import urlsplit
 
-from .errors import CoreError
+from .errors import CoreError, UpstreamError
 from .registry import RegistryError, get_provider
 from .store import Store
 from .transport import Transport
@@ -126,9 +129,13 @@ class SignedCatalog:
     """
 
     def __init__(self, store: Store, *, url: str, public_key: bytes,
-                 channel: str = "stable", transport: Transport | None = None):
+                 channel: str = "stable", transport: Transport | None = None,
+                 ttl_seconds: int = 3600):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+        if type(ttl_seconds) is not int or not 60 <= ttl_seconds <= 86400:
+            raise CatalogError("catalog TTL must be 60..86400 seconds")
+        self._ttl = ttl_seconds
         target = urlsplit(url)
         if (target.scheme != "https" or not target.hostname or target.port not in (None, 443)
                 or target.username is not None or target.password is not None
@@ -148,41 +155,119 @@ class SignedCatalog:
         self._bundled = {**bundled, "channel": channel}
         _validated(self._bundled, channel)
 
-    @staticmethod
-    def _result(snapshot: dict, source: str, status: str) -> dict:
-        return {**snapshot, "source": source, "status": status,
-                "advisory_only": True, "account_entitlement_verified": False}
+    def _cached(self):
+        saved = self._store.catalog_get(self._scope)
+        if not saved:
+            return None
+        snapshot, digest = _verify(json.loads(saved["envelope"]), self._public_key, self._channel)
+        if snapshot["revision"] != saved["revision"] or digest != saved["digest"]:
+            raise CatalogError("cache metadata mismatch")
+        return snapshot, digest
 
     def read(self) -> dict:
-        """Read last verified or bundled metadata without doing any network work."""
-        saved = self._store.catalog_get(self._scope)
-        if saved:
-            try:
-                snapshot, digest = _verify(
-                    json.loads(saved["envelope"]), self._public_key, self._channel
-                )
-                if snapshot["revision"] != saved["revision"] or digest != saved["digest"]:
-                    raise CatalogError("cache metadata mismatch")
-                return self._result(snapshot, "last_verified", "ok")
-            except (CatalogError, ValueError, RecursionError):
-                return self._result(copy.deepcopy(self._bundled), "bundled", "cache_invalid")
-        return self._result(copy.deepcopy(self._bundled), "bundled", "ok")
+        """Verify offline. Local observation times cannot establish publication age."""
+        state = self._store.catalog_schedule(self._scope)
+        status = "ok"
+        try:
+            cached = self._cached()
+        except (ValueError, RecursionError, TypeError):
+            cached, status = None, "cache_invalid"
+        snapshot = cached[0] if cached else copy.deepcopy(self._bundled)
+        match = cached and cached[1] == state.get("digest")
+        seen = state.get("seen") if match else None
+        checked = state.get("checked") if match else None
+        now = self._store.clock()
+        age = "unknown"
+        if seen is not None and checked is not None and seen <= checked <= now:
+            age = "stale" if now - seen >= 86400 else "recent"
+        return {**snapshot, "source": "last_verified" if cached else "bundled", "status": status,
+                "advisory_only": True, "account_entitlement_verified": False,
+                "first_seen_at": seen, "checked_at": checked, "local_age": age,
+                "signature_expires_at": None, "last_refresh": state.get("status"),
+                "next_refresh_at": state.get("next"), "requests": 0}
 
     def refresh(self) -> dict:
-        """Fetch and verify once, keeping the last good snapshot on any rejection."""
+        """Spend one shared slot before I/O. Other callers immediately get offline data."""
+        token = uuid.uuid4().hex
+        with self._store.catalog_update(self._scope) as state:
+            now = self._store.clock()
+            if now >= state.get("next", 0):
+                state.update(owner=token, next=math.ceil(now) + self._ttl, status="pending")
+        if state.get("owner") != token:
+            return {**self.read(), "status": "deferred"}
+
+        # Bind validators to reverified content. A corrupt cache needs a full GET.
         try:
-            # Existing transport enforces HTTPS certificate validation, bounded
-            # reads, and no redirects. No provider credentials are forwarded.
-            envelope = self._transport.request_json("GET", self._url, timeout=10,
-                                                    max_bytes=_MAX_WIRE)
+            cached = self._cached()
+        except (ValueError, RecursionError, TypeError):
+            cached = None
+        headers = {}
+        if cached and cached[1] == state.get("digest"):
+            saved = state.get("validators", {})
+            headers = _conditions({"ETag": saved.get("If-None-Match"),
+                                   "Last-Modified": saved.get("If-Modified-Since")})
+        validators = {}
+        options = {"timeout": 10, "max_bytes": _MAX_WIRE}
+        # Older injected request_json adapters may not accept extra keywords.
+        if type(self._transport) is Transport:
+            options["observe_headers"] = lambda meta: validators.update(_conditions(meta))
+            if headers:
+                options["headers"] = headers
+        else:
+            headers = {}
+        retry_at = 0
+        outcome = "refresh_rejected"
+        try:
+            envelope = self._transport.request_json("GET", self._url, **options)
             snapshot, digest = _verify(envelope, self._public_key, self._channel)
-        except (CoreError, OSError, CatalogError, ValueError, RecursionError):
-            return {**self.read(), "status": "refresh_rejected"}
-        outcome = self._store.catalog_accept(
-            self._scope, snapshot["revision"], digest, json.dumps(envelope, separators=(",", ":"))
-        )
-        if outcome == "rejected":
-            return {**self.read(), "status": "revision_rejected"}
-        # Read back the authoritative winner if another process refreshed at
-        # the same time. Do not surface an already superseded candidate.
-        return {**self.read(), "status": outcome}
+            outcome = "verified"
+        except UpstreamError as exc:
+            if exc.status_code == 304 and headers:
+                outcome = "not_modified"
+            elif exc.retry_after:
+                retry_at = exc.retry_at or math.ceil(self._store.clock()) + exc.retry_after
+        except (CoreError, HTTPException, OSError, ValueError, RecursionError):
+            pass
+
+        with self._store.catalog_update(self._scope) as current:
+            if current.get("owner") != token:
+                outcome = "superseded"
+            else:
+                now = int(self._store.clock())
+                if outcome == "verified":
+                    outcome = self._store.catalog_accept(
+                        self._scope, snapshot["revision"], digest, json.dumps(envelope, separators=(",", ":")))
+                    if outcome == "rejected":
+                        outcome = "revision_rejected"
+                    else:
+                        if current.get("digest") != digest:
+                            current["seen"] = now if outcome == "updated" else None
+                        current.update(digest=digest, validators=validators)
+                elif outcome == "not_modified":
+                    try:
+                        if self._cached() != cached:
+                            outcome = "refresh_rejected"
+                    except (ValueError, RecursionError, TypeError):
+                        outcome = "refresh_rejected"
+                if outcome in ("updated", "unchanged", "not_modified"):
+                    current.update(checked=now, failures=0)
+                else:
+                    failures = min(12, current.get("failures", 0) + 1)
+                    delay = min(86400, self._ttl * 2 ** (failures - 1))
+                    deadline = max(current["next"], math.ceil(self._store.clock()) + delay, retry_at)
+                    current.update(failures=failures, next=min(_MAX_REVISION, deadline))
+                current.update(owner=None, status=outcome)
+        return {**self.read(), "status": outcome, "requests": 1}
+
+
+def _conditions(meta):
+    """Only bounded validators may cross the HTTP boundary."""
+    headers = {}
+    tag = meta.get("ETag")
+    date = meta.get("Last-Modified")
+    if isinstance(tag, str) and re.fullmatch(r'(?:W/)?"[!#-~]{0,240}"', tag):
+        headers["If-None-Match"] = tag
+    if isinstance(date, str) and re.fullmatch(
+            r"[A-Za-z]{3}, [0-9]{2} [A-Za-z]{3} [0-9]{4} [0-9]{2}:[0-9]{2}:[0-9]{2} GMT", date):
+        headers["If-Modified-Since"] = date
+    return headers
