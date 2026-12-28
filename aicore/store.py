@@ -12,6 +12,7 @@ import sqlite3
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 from .errors import BudgetExceeded
@@ -54,6 +55,31 @@ class Store:
             self.db.execute("CREATE TABLE IF NOT EXISTS signed_catalog ("
                             "scope TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
                             "digest TEXT NOT NULL, envelope TEXT NOT NULL)")
+            self.db.execute("CREATE TABLE IF NOT EXISTS catalog_refresh ("
+                            "scope TEXT PRIMARY KEY, state TEXT NOT NULL)")
+
+    def catalog_schedule(self, scope: str) -> dict:
+        with self.lock:
+            row = self.db.execute("SELECT state FROM catalog_refresh WHERE scope=?", (scope,)).fetchone()
+            return json.loads(row[0]) if row else {}
+
+    @contextmanager
+    def catalog_update(self, scope: str):
+        """Short claim or completion transaction, never held over a fetch."""
+        with self.lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                state = self.catalog_schedule(scope)
+                original = state.copy()
+                yield state
+                if state != original:
+                    self.db.execute("INSERT OR REPLACE INTO catalog_refresh(scope,state) VALUES(?,?)",
+                                    (scope, json.dumps(state)))
+                self.db.execute("COMMIT")
+            except BaseException:
+                if self.db.in_transaction:
+                    self.db.execute("ROLLBACK")
+                raise
 
     def catalog_get(self, scope: str) -> dict | None:
         with self.lock:

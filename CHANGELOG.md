@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.0 — 2026-12-28
+
+- Share explicit signed catalog refreshes across SQLite users. Add bounded scheduling, conditional GET, retry backoff and local age evidence. Preserve the advisory-only v1 schema and offline reads.
+
 ## 1.17.0 — 2026-12-27
 
 - Group local chat, public search and reviewed image recipes in one optional file. Inspect all capabilities offline and retain independent execution and consent.

@@ -150,6 +150,11 @@ jobs:
       - run: python -m pip install setuptools==84.2.1
       - id: build
         run: python ci/distributions.py build dist
+      - name: Exercise signed catalog from the installed wheel
+        run: |
+          python -m pip install --only-binary=:all: "cryptography>=46"
+          python -m pip install --no-index --no-deps --find-links dist blackkcold-ai-core
+          python -I tests/test_catalog_refresh.py -v
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: python-${{ github.sha }}
@@ -175,6 +180,11 @@ jobs:
       - run: python ci/distributions.py smoke dist
         env:
           EXPECTED_DIGEST: ${{ needs.package.outputs.digest }}
+      - name: Exercise signed catalog from the installed wheel
+        run: |
+          python -m pip install --only-binary=:all: "cryptography>=46"
+          python -m pip install --no-index --no-deps --find-links dist blackkcold-ai-core
+          python -I tests/test_catalog_refresh.py -v
 
   gate:
     name: Required checks

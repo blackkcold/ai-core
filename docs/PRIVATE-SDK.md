@@ -100,7 +100,7 @@ and [prior incident evidence](ADR-CAPSULE.md). To remove the example, stop
 using the adapter and retain the original bundle, DB and intent IDs. The
 original capsule entry point can inspect and reuse the same state.
 
-## Next metadata acceptance gate
+## Metadata acceptance at the v1.17 baseline
 
 SignedCatalog currently accepts only advisory features on known nonlocal
 providers. A host pins URL, key and channel. Read revalidates the stored
@@ -116,4 +116,6 @@ across concurrent hosts, bounded failure backoff and no renewed signature
 lifetime on 304. Test rollback, equal-revision conflicts, bad signatures,
 offline expiry and restart with last-good display data. Never let metadata
 supply endpoints, credentials, prices, budgets or execution permissions.
-This gate is proposed only. No publication key or background updater is added.
+[The v1.18 host API](INTEGRATION.md#optional-online-model-metadata-separate-from-routing)
+now shares refresh slots and reports local observation age. Signed expiry
+remains a future schema decision. No production key or background updater is added.

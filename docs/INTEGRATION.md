@@ -119,6 +119,52 @@ This never runs automatically, uses no model credentials, and does not replace
 `Core.models()` or provider discovery. The result is display metadata only
 (model identity and a short feature allowlist); it grants no account access.
 
+The following Python example uses a private durable database, an operator-owned
+URL and the raw key from the host release. Keep all three outside app requests.
+There is no remote catalog CLI or automatic background refresh.
+
+```python
+from contextlib import closing
+from aicore.catalog_snapshot import SignedCatalog
+from aicore.store import Store
+
+def display_catalog(db_path, trusted_url, pinned_key, *, check=False):
+    with closing(Store(db_path)) as store:
+        catalog = SignedCatalog(store, url=trusted_url, public_key=pinned_key,
+                                channel="stable", ttl_seconds=3600)
+        return catalog.refresh() if check else catalog.read()
+```
+
+Since 1.18, refresh spends a shared slot before I/O. The scope includes the
+exact URL, channel and public key. All processes must share the SQLite file,
+synchronized wall time and a consistent TTL (integer 60–86400 seconds, default
+3600). A slot expires at the start time rounded up to a second plus TTL.
+One GET is admitted per slot including conditional requests. Other calls get
+status deferred, requests 0 and the current verified or bundled data. They do
+not wait for the network. Read again to see a completed update. A crash leaves
+last_refresh pending until a new claim. A very slow response can overlap the
+next slot but cannot overwrite its winner. No retry is scheduled by Core.
+Separate DBs, different scope keys and older clients are independent.
+A v1 signature authenticates the channel and payload, not the URL. Pin
+distinct keys or channels for independent publishers. A mirror serving the
+same key and channel could replay the same payload.
+
+The built-in transport reuses bounded ETag and Last-Modified validators only
+for the verified digest. Legacy injected transports can still return JSON
+without HTTP validators. A 304 requires a conditional request and a still
+verified matching cache. Successful checks update checked_at. The first
+failure delays the next explicit attempt by one TTL from failure. Consecutive
+failures double that interval up to a day. A longer upstream Retry-After wins.
+Use next_refresh_at and last_refresh for diagnostics. Times are Unix seconds.
+
+Local observation of a new revision starts first_seen_at. local_age changes
+from recent to stale after 24 hours even on repeated 304 or identical
+responses. Bundled data, legacy rows with no observation time and clock
+rollback before the last check report unknown. Signature expiry remains
+unknown (signature_expires_at is null). Neither age nor a valid signature
+proves recency at the publisher, account eligibility, price or free access.
+The additive scheduling table can remain during rollback.
+
 The publisher constructs a catalog with keys `schema_version` (1),
 `channel` (e.g. `stable`), increasing integer `revision`, and `models`
 (each row has only `provider`, `id`, and `features`). Call
