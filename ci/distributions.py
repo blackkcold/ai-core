@@ -134,6 +134,15 @@ def smoke(folder, ver):
                     raise ValueError("Installed MCP ping failed")
             if not (root / "ledger.sqlite3").is_file():
                 raise ValueError("Missing persistent ledger")
+        # Copy the host and conformance tests out of the checkout. Only the
+        # installed wheel supplies aicore. SDK packages remain optional.
+        for file in ("examples/private_sdk.py", "tests/test_private_sdk.py"):
+            target = root / file
+            target.parent.mkdir(exist_ok=True)
+            target.write_bytes((ROOT / file).read_bytes())
+        subprocess.run([python, "-I", root / "tests/test_private_sdk.py", "-v"],
+                       cwd=root, env=env, check=True)
+        print("Installed private chat adapters passed (without optional SDKs)", flush=True)
         subprocess.run([python, "-I", ROOT / "ci/search_capsule_smoke.py", scripts / ("ai-core" + suffix)],
                        cwd=root, env=env, check=True)
         subprocess.run([python, "-I", ROOT / "ci/mcp_smoke.py", scripts / ("ai-core-mcp" + suffix)],

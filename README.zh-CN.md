@@ -52,6 +52,8 @@ ai-core free-models                  # 查看本地就绪状态与免费额度�
 
 ## 能力配置预览
 
+通过[宿主适配示例](docs/PRIVATE-SDK.md)让 OpenAI Python 和 Ollama Python 共用本地聊天额度与防重放记录。
+
 [用一个文件组合聊天、搜索和图片能力](docs/BUNDLES.md)。运行 `ai-core capsule bundle-example --model llama3.2:latest` 生成示例。可离线检查，权限和额度由宿主分别绑定。
 
 用 [chat.private 配方](docs/CAPSULE.md) 在 Python 或 CLI 离线检查能力，再显式绑定已有的本地 Ollama 项目额度。执行回执不含提示词或回复。

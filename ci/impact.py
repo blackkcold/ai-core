@@ -21,7 +21,8 @@ def classify(paths, *, full=False):
         if path.startswith("docs/") or ("/" not in path and (
                 path.endswith(".md") or path in {"LICENSE", "NOTICE", "LICENSE.txt"})):
             continue
-        if path in {"ci/distributions.py", "ci/installed_smoke.py", "tests/test_distributions.py"}:
+        if path in {"ci/distributions.py", "ci/installed_smoke.py", "tests/test_distributions.py",
+                    "examples/private_sdk.py", "tests/test_private_sdk.py"}:
             jobs.update(PACKAGE)
             continue
         if path in SHARED or path.startswith(("contracts/", "ci/", ".github/")):
