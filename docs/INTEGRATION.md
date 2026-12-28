@@ -174,6 +174,7 @@ The publisher constructs a catalog with keys `schema_version` (1),
 publish the returned JSON atomically. Keep the private key out of Git and
 consumer installations. Configure the URL and public key through the host
 release, not through the online document. No production key or URL is bundled.
+See the [opt-in stable feed](../catalog/README.md) for explicit host configuration.
 
 If networking, signature checks, schema checks, or revision checks fail,
 consumers retain the last verified snapshot or fall back to the bundled

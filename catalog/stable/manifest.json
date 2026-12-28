@@ -1,0 +1,12 @@
+{
+  "url": "https://raw.githubusercontent.com/blackkcold/ai-core/main/catalog/stable/models.json",
+  "channel": "stable",
+  "revision": 1,
+  "schema_version": 1,
+  "algorithm": "Ed25519",
+  "key_id": "aicore-stable-a50345f2e0b6c663",
+  "public_key_base64": "60q5U3VHtBIWy7RcPTBwXmQNYy32tgztAKC4o9Lvw6o=",
+  "public_key_sha256": "a50345f2e0b6c6636a85385469284f1767871a1ba49f7cfe928654a937519850",
+  "envelope_sha256": "e21f3ff3baa8e3c8573326cb0b6a915981455131125c143df665f8fb276e860e",
+  "payload_sha256": "0abee9fc57cf33f38d610b4e0392a439d3ec08bd67e6a29addd127f8b28ad116"
+}

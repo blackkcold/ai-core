@@ -1,6 +1,8 @@
 """No external requests. Real processes and HTTP on loopback below the pinned transport."""
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
+import hashlib
 import io
 import json
 import multiprocessing
@@ -74,6 +76,38 @@ class CatalogRefresh(unittest.TestCase):
         self.transport = Transport(use_proxy=False)
         self.catalog = SignedCatalog(self.db, url=URL, public_key=self.public,
                                      transport=self.transport, ttl_seconds=60)
+
+    def test_public_stable_artifact(self):
+        root = Path(__file__).resolve().parents[1] / "catalog" / "stable"
+        manifest = json.loads((root / "manifest.json").read_bytes())
+        wire = (root / "models.json").read_bytes()
+        envelope = json.loads(wire)
+        pin = base64.b64decode(manifest["public_key_base64"], validate=True)
+        fingerprint = "a50345f2e0b6c6636a85385469284f1767871a1ba49f7cfe928654a937519850"
+        self.assertEqual(hashlib.sha256(pin).hexdigest(), fingerprint)
+        self.assertEqual(manifest["public_key_sha256"], fingerprint)
+        self.assertEqual(manifest["key_id"], "aicore-stable-" + fingerprint[:16])
+        self.assertEqual(manifest["algorithm"], "Ed25519")
+        self.assertEqual(manifest["url"], "https://raw.githubusercontent.com/blackkcold/ai-core/main/catalog/stable/models.json")
+        self.assertEqual(hashlib.sha256(wire).hexdigest(), manifest["envelope_sha256"])
+        payload = base64.b64decode(envelope["payload"], validate=True)
+        self.assertEqual(hashlib.sha256(payload).hexdigest(), manifest["payload_sha256"])
+        reader = SignedCatalog(self.db, url=manifest["url"], public_key=pin,
+                               transport=self.transport)
+        with patch.object(OpenerDirector, "open", side_effect=lambda *a, **kw: response(envelope)):
+            self.assertEqual(reader.refresh()["status"], "updated")
+            self.assertEqual(self.catalog.refresh()["status"], "refresh_rejected")
+        view = reader.read()
+        self.assertEqual(view["source"], "last_verified")
+        self.assertTrue(view["advisory_only"])
+        self.assertFalse(view["account_entitlement_verified"])
+        for field in ("channel", "revision", "schema_version"):
+            self.assertEqual(view[field], manifest[field])
+        self.assertGreaterEqual(view["revision"], 1)
+        self.assertTrue(view["models"])
+        self.assertFalse(any(row["features"] for row in view["models"]))
+        self.now += 86400
+        self.assertEqual(reader.read()["local_age"], "stale")
 
     def test_processes_conditional_and_crash(self):
         attempts = []
