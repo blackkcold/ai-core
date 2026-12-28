@@ -11,6 +11,8 @@ class ImpactTests(unittest.TestCase):
             (["README.zh-CN.md", "docs/SECURITY.md", "LICENSE"], set()),
             (["aicore/runtime.py", "tests/test_search.py"], {"container", "package", "windows"}),
             (["compose.yml"], {"container"}),
+            (["examples/private_sdk.py"], {"package", "windows"}),
+            (["tests/test_private_sdk.py"], {"package", "windows"}),
             (["ci/distributions.py"], {"package", "windows"}),
             (["tests/test_distributions.py"], {"package", "windows"}),
             (["clients/typescript/client.ts"], {"typescript"}),
