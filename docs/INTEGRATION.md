@@ -110,6 +110,8 @@ compatibility from a model name.
 
 ### Optional online model metadata (separate from routing)
 
+[Rehearse offline with a disposable test key](CATALOG-REHEARSAL.md).
+
 Install `blackkcold-ai-core[signed-catalog]` from the reviewed package version.
 A trusted host can create `aicore.catalog_snapshot.SignedCatalog(store,
 url=..., public_key=...)` using its own fixed HTTPS JSON URL and pinned raw
