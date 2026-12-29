@@ -31,7 +31,11 @@ This is a library and capability runtime, not a hosted inference service or a ma
 
 ## Install
 
-For Python 3.11+, use the wheel command in the [latest release](https://github.com/blackkcold/ai-core/releases/latest). See [offline checks and rollback](docs/DISTRIBUTIONS.md). For an editable source checkout, run the following commands.
+For Python 3.11+, download the wheel from [blackkcold/ai-core GitHub Releases](https://github.com/blackkcold/ai-core/releases/latest) and [verify its checksum before installing](docs/DISTRIBUTIONS.md#offline-checks).
+
+**Package identity** — distribution `blackkcold-ai-core`, Python import `aicore`, CLI `ai-core`, MCP stdio `ai-core-mcp`. This workflow does not publish to PyPI. Avoid `pip install ai-core` because the same name on PyPI belongs to another project. Use the verified local wheel even when installing the [optional signed catalog extra](docs/DISTRIBUTIONS.md#signed-catalog-extra).
+
+For an editable source checkout, run the following commands.
 
 ```bash
 git clone https://github.com/blackkcold/ai-core.git
