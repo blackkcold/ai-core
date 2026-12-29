@@ -31,7 +31,11 @@
 
 ## 安装
 
-Python 3.11 及以上可直接使用[最新发布页](https://github.com/blackkcold/ai-core/releases/latest)的 wheel 安装命令。另见[离线校验与回退](docs/DISTRIBUTIONS.md)。开发者可按以下步骤从源码安装。
+使用 Python 3.11 及以上版本，从 [blackkcold/ai-core 的 GitHub Releases](https://github.com/blackkcold/ai-core/releases/latest) 下载 wheel，[核对校验和后安装](docs/DISTRIBUTIONS.md#offline-checks)。
+
+**请核对包名**。发行包名为 `blackkcold-ai-core`，Python 导入名为 `aicore`，命令行为 `ai-core`，MCP 标准输入输出入口为 `ai-core-mcp`。当前工作流不向 PyPI 发布。请勿运行 `pip install ai-core`，PyPI 上的同名包属于其他项目。安装[可选的签名目录依赖](docs/DISTRIBUTIONS.md#signed-catalog-extra)时也请使用已验证的本地 wheel。
+
+开发者可按以下步骤从源码安装。
 
 ```bash
 git clone https://github.com/blackkcold/ai-core.git

@@ -21,10 +21,13 @@ and compare the digests with the main workflow's release summary. Checksums
 detect corruption. Anyone able to replace all files could also rewrite the
 checksums. The record is unsigned. No signing keys or OIDC claims are used.
 
-Install the downloaded wheel using its actual filename in place of WHEEL_FILE.
+Install the verified local wheel. These examples use [v1.18.0](https://github.com/blackkcold/ai-core/releases/tag/v1.18.0).
+For a different release, substitute its verified filename in both commands.
+The distribution is `blackkcold-ai-core`. Never infer a PyPI package from
+the `ai-core` command, the `ai-core-mcp` entry point or the `aicore` import.
 
 ```sh
-python -m pip install --no-index --no-deps WHEEL_FILE
+python -m pip install --no-index --no-deps ./blackkcold_ai_core-1.18.0-py3-none-any.whl
 ai-core search-providers
 ```
 
@@ -35,6 +38,22 @@ using `python -m pip install --force-reinstall --no-deps git+https://github.com/
 Check the version with `python -c "import aicore; print(aicore.__version__)"`.
 Keep the existing state database and quota history. Test with a separate
 synthetic database before switching any live caller.
+
+## Signed catalog extra
+
+Only hosts that verify signed catalogs need this extra. Start from the
+[offline checks](#offline-checks) above. In the same directory, put reviewed
+wheels for `cryptography>=46` and its dependencies for your Python and platform
+in `approved-deps/`. These third-party wheels are separate from the release.
+With that directory prepared, install offline in your virtual environment.
+
+```sh
+python -m pip install --no-index --only-binary=:all: --find-links ./approved-deps "./blackkcold_ai_core-1.18.0-py3-none-any.whl[signed-catalog]"
+python -m pip check
+```
+
+Missing compatible wheels will stop installation. See [host configuration](INTEGRATION.md#optional-online-model-metadata-separate-from-routing).
+Installing the extra does not enable refresh or establish trust in a key.
 
 ## Release operations
 

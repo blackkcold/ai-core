@@ -2,7 +2,11 @@
 
 ## Local development
 
-Install Python 3.11+, then:
+For a packaged install, [verify and install the official release wheel](DISTRIBUTIONS.md#offline-checks)
+from [blackkcold/ai-core](https://github.com/blackkcold/ai-core/releases/latest).
+The distribution is `blackkcold-ai-core`. The PyPI project named `ai-core` is unrelated.
+
+For development, run these commands from the repository root with Python 3.11+:
 
 ```bash
 python -m pip install -e .
@@ -272,7 +276,8 @@ compatibility from a model name.
 
 [Rehearse offline with a disposable test key](CATALOG-REHEARSAL.md).
 
-Install `blackkcold-ai-core[signed-catalog]` from the reviewed package version.
+Use the [signed catalog extra with a verified local wheel](DISTRIBUTIONS.md#signed-catalog-extra).
+Keep the optional verifier separate from the default offline install.
 A trusted host can create `aicore.catalog_snapshot.SignedCatalog(store,
 url=..., public_key=...)` using its own fixed HTTPS JSON URL and pinned raw
 32-byte Ed25519 public key. Use a persistent `Store`. Call `read()` for
