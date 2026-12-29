@@ -43,13 +43,57 @@ class ImpactTests(unittest.TestCase):
         self.assertEqual(select("push", "a", "b", "chore(release): v2.0.0"), ALL)
         self.assertEqual(select("push", "0000", "b", ""), ALL)
         diff.assert_not_called()
-        diff.return_value = b"docs/renamed\nfile.md\0" * 400 + b"clients/swift/old.swift\0"
+        diff.return_value = b"M\0docs/renamed\nfile.md\0" * 400 + b"A\0clients/swift/old.swift\0"
         for event, span in (("push", "a..b"), ("pull_request", "a...b")):
             self.assertEqual(select(event, "a", "b", ""), {"swift"})
             self.assertIn(span, diff.call_args.args[0])
             self.assertIn("--no-renames", diff.call_args.args[0])
         diff.side_effect = subprocess.CalledProcessError(1, "git")
         self.assertEqual(select("push", "a", "b", ""), ALL)
+
+    def test_catalog_matrix(self):
+        # Actual changes in #30, checked both together and separately.
+        files = ["catalog/stable/models.json", "catalog/stable/manifest.json",
+                 "tests/test_catalog_refresh.py"]
+        docs = ["catalog/README.md", "docs/INTEGRATION.md"]
+        self.assertEqual(classify(docs), set())
+        for paths in [[path] for path in files] + [files + docs]:
+            with self.subTest(paths=paths):
+                self.assertEqual(classify(paths), {"package", "windows"})
+        for path in ("Package.swift", "clients/swift/SearchHarness/Runner.swift"):
+            self.assertEqual(classify(files + [path]), {"package", "windows", "swift"})
+        for path in ("catalog/stable/extra.json", "catalog/preview/models.json",
+                     "catalog/notes.md", "new-input", "tests/test_ci_impact.py",
+                     "ci/impact.py", "contracts/search/v2/schema.json"):
+            self.assertEqual(classify(files + [path]), ALL)
+
+    @patch("ci.impact.subprocess.check_output")
+    def test_catalog_diff_status(self, diff):
+        path = b"catalog/stable/models.json\0"
+        diff.return_value = b"A\0" + path + b"M\0docs/INTEGRATION.md\0"
+        self.assertEqual(select("pull_request", "a", "b", ""), {"package", "windows"})
+        self.assertIn("--name-status", diff.call_args.args[0])
+        for raw in (b"", b"M\0", b"A\0\0", b"M\0" + path[:-1], b"T\0" + path,
+                    b"D\0" + path, b"R100\0" + path + b"docs/moved.json\0",
+                    b"D\0docs/old.json\0A\0" + path):
+            with self.subTest(raw=raw):
+                diff.return_value = raw
+                self.assertEqual(select("push", "a", "b", ""), ALL)
+
+    def test_catalog_gate(self):
+        jobs = classify(["catalog/stable/models.json"])
+        plan = {name: str(name in jobs).lower() for name in ALL}
+        results = {name: "success" if name in jobs else "skipped" for name in ALL}
+        verify(plan, results)
+        for job in ("package", "windows"):
+            for status in ("cancelled", "failure", "skipped", None):
+                broken = results.copy()
+                if status is None:
+                    del broken[job]
+                else:
+                    broken[job] = status
+                with self.subTest(job=job, status=status), self.assertRaises(SystemExit):
+                    verify(plan, broken)
 
     def test_gate(self):
         plan = {name: "false" for name in ALL}
@@ -63,7 +107,7 @@ class ImpactTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             verify({}, results)
 
-    @patch("ci.impact.subprocess.check_output", return_value=b"README.md\0")
+    @patch("ci.impact.subprocess.check_output", return_value=b"M\0README.md\0")
     def test_release_requires_full_quality_even_for_docs(self, diff):
         from pathlib import Path
 

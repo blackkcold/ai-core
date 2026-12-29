@@ -18,14 +18,17 @@ def classify(paths, *, full=False):
         return ALL
     jobs = set()
     for path in paths:
-        if path.startswith("docs/") or ("/" not in path and (
+        if path == "catalog/README.md" or path.startswith("docs/") or ("/" not in path and (
                 path.endswith(".md") or path in {"LICENSE", "NOTICE", "LICENSE.txt"})):
             continue
-        if path in {"ci/distributions.py", "ci/installed_smoke.py", "tests/test_distributions.py",
+        if path in {"catalog/stable/models.json", "catalog/stable/manifest.json",
+                    "tests/test_catalog_refresh.py", "ci/distributions.py",
+                    "ci/installed_smoke.py", "tests/test_distributions.py",
                     "examples/private_sdk.py", "tests/test_private_sdk.py"}:
             jobs.update(PACKAGE)
             continue
-        if path in SHARED or path.startswith(("contracts/", "ci/", ".github/")):
+        if (path == "tests/test_ci_impact.py" or path in SHARED
+                or path.startswith(("contracts/", "ci/", ".github/"))):
             return ALL
         if path in {"Package.swift", "Package.resolved"}:
             jobs.add("swift")
@@ -48,10 +51,20 @@ def select(event, base, head, subject):
     comparison = base + ("..." if event == "pull_request" else "..") + head
     try:
         diff = subprocess.check_output(
-            ["git", "diff", "--name-only", "--no-renames", "-z", comparison, "--"])
-    except subprocess.CalledProcessError:
+            ["git", "diff", "--name-status", "--no-renames", "-z", comparison, "--"])
+    except (OSError, subprocess.CalledProcessError):
         return ALL
-    return classify([os.fsdecode(p) for p in diff.split(b"\0") if p])
+    # With rename detection disabled, a move includes a deletion. Only
+    # ordinary additions and modifications may use a reduced matrix.
+    fields = diff.split(b"\0")
+    if fields.pop() or len(fields) % 2:
+        return ALL
+    paths = []
+    for status, path in zip(fields[::2], fields[1::2]):
+        if status not in (b"A", b"M") or not path:
+            return ALL
+        paths.append(os.fsdecode(path))
+    return classify(paths)
 
 
 def verify(selected, results):
