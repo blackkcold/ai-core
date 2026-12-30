@@ -1,6 +1,6 @@
 """AI Core: shared, opt-in model and search integration primitives."""
 
-__version__ = "1.18.0"
+__version__ = "1.19.0"
 
 from .registry import get_provider, list_providers
 from .settings import Settings

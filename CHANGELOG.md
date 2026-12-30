@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.0 — 2026-12-30
+
+- Expose optional Gemini provider model version and native token counts in chat and SSE alongside legacy counters. No change to rates, dispatch or billing.
+
 ## 1.18.0 — 2026-12-28
 
 - Share explicit signed catalog refreshes across SQLite users. Add bounded scheduling, conditional GET, retry backoff and local age evidence. Preserve the advisory-only v1 schema and offline reads.
