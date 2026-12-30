@@ -350,3 +350,27 @@ configuration; its new trust scope starts from the bundled data. This is not
 a freshness or availability guarantee: a hostile mirror can withhold updates.
 The snapshot cannot write endpoints, keys, budgets, executable code or paid
 route switches.
+
+## Gemini response evidence
+
+Since 1.19.0, native Gemini GenerateContent responses may include a top-level
+`gemini_metadata` object on chat results and SSE chunks. Its optional fields
+follow [Google's response reference](https://aistudio.google.com/api-reference/generate-content#Resource:GenerateContentResponse).
+Read `modelVersion` for the reported model. The existing `model` remains the
+requested route. Never substitute it for a missing reported version.
+
+For example, a synthetic result with `promptTokenCount=10000`,
+`candidatesTokenCount=1000`, `thoughtsTokenCount=1000` and
+`toolUsePromptTokenCount=0` can report `totalTokenCount=12000`. Use this
+reported total when available. The legacy nonstream `usage.total_tokens`
+remains 11000 and `known` only covers prompt and candidate counts.
+`cachedContentTokenCount` is already included in the prompt. Do not add
+thoughts or tool prompts again to the reported total.
+
+Absent or invalid fields are unknown. Explicit zero is retained. Stream
+metadata may arrive separately with empty choices. Track model changes and
+treat usage as per-frame snapshots, never additive deltas. A repeated,
+partial or interrupted stream does not prove complete usage. No raw thoughts
+are added to metadata. The local usage ledger keeps its existing route,
+prompt and candidate columns. This evidence does not activate a shadow
+charge, change a receipt or establish a price or account entitlement.

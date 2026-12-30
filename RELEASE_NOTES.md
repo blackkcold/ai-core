@@ -1,21 +1,16 @@
-# AI Core v1.18.0 — Shared signed catalog refresh
+# AI Core v1.19.0 — Gemini usage and model evidence
 
-## Install and inspect offline
+Native Gemini chat and SSE now expose optional `gemini_metadata`. Hosts can distinguish the requested model from the provider-reported version and inspect total, thought, cached and tool prompt tokens without guessing from the visible answer.
 
-In a Python 3.11+ virtual environment run
+[Read the field and streaming semantics](https://github.com/blackkcold/ai-core/blob/v1.19.0/docs/INTEGRATION.md#gemini-response-evidence). Legacy counters, routing, price tables and budget rules remain unchanged. Tests used synthetic responses. No provider invoice was verified.
+
+## Install and roll back
+
+[Verify the release files](https://github.com/blackkcold/ai-core/blob/v1.19.0/docs/DISTRIBUTIONS.md#offline-checks) before installing in a clean Python 3.11+ virtual environment.
 
 ```sh
-python -m pip install "cryptography>=46"
-python -m pip install --no-deps https://github.com/blackkcold/ai-core/releases/download/v1.18.0/blackkcold_ai_core-1.18.0-py3-none-any.whl
-python -c "from aicore.catalog_snapshot import SignedCatalog"
+python -m pip install --no-index --no-deps ./blackkcold_ai_core-1.19.0-py3-none-any.whl
+ai-core providers
 ```
 
-## Opt-in display metadata
-
-[Use the existing host API](https://github.com/blackkcold/ai-core/blob/v1.18.0/docs/INTEGRATION.md#optional-online-model-metadata-separate-from-routing) with a pinned key and trusted HTTPS source. Offline reads send zero requests. Explicit refreshes share one request per scope and interval in a common SQLite file. Concurrent or early calls return immediately with status deferred and local data. The default interval is one hour. A failed request can extend the wait.
-
-A conditional 304 counts as a request. Local age is separate from successful revalidation. Schema v1 has no signed expiry. No production source, background task, credentials or model access are enabled. The optional verifier is unchanged. Tests use synthetic signed data and loopback.
-
-Keep the database on rollback to v1.17.0. Older writers can still fetch per call and cannot coordinate with new ones. Upgrade all refreshers for the shared request bound.
-
-[Checksums and rollback](https://github.com/blackkcold/ai-core/blob/v1.18.0/docs/DISTRIBUTIONS.md) · [MITNC-1.0](https://github.com/blackkcold/ai-core/blob/v1.18.0/LICENSE). Prior releases and third-party material retain their original terms.
+Switch back to your previous v1.18.0 environment to roll back. No state migration is needed.

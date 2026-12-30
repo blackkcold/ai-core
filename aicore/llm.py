@@ -292,11 +292,28 @@ def _build_request(raw: dict, stream: bool, *,
     return url, proto, headers, body, model
 
 
+def _gemini_evidence(data: dict) -> dict:
+    """Per-response evidence only. Never infer missing fields or a billing route."""
+    evidence = {}
+    version = data.get("modelVersion")
+    if isinstance(version, str) and re.fullmatch(r"[a-zA-Z0-9._:/+-]{1,180}", version):
+        evidence["modelVersion"] = version
+    usage = data.get("usageMetadata")
+    if isinstance(usage, dict):
+        for name in ("promptTokenCount", "cachedContentTokenCount", "candidatesTokenCount",
+                     "thoughtsTokenCount", "toolUsePromptTokenCount", "totalTokenCount"):
+            value = usage.get(name)
+            if type(value) is int and 0 <= value < 2**31:
+                evidence[name] = value
+    return {"gemini_metadata": evidence} if evidence else {}
+
+
 def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
     finish = "stop"
     calls = []
     content = ""
     opaque = {}
+    evidence = {}
     if proto == "openai":
         choices = data.get("choices") or []
         choice = choices[0] if choices else {}
@@ -332,7 +349,8 @@ def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
                               "function": {"name": fn.get("name"),
                                            "arguments": json.dumps(fn.get("args") or {})}})
         finish = "length" if choice.get("finishReason") == "MAX_TOKENS" else "stop"
-        usage = data.get("usageMetadata") or {}
+        evidence = _gemini_evidence(data)
+        usage = evidence.get("gemini_metadata", {})
         inp, out = usage.get("promptTokenCount"), usage.get("candidatesTokenCount")
     elif proto == "ollama":
         msg = data.get("message") or {}
@@ -341,7 +359,8 @@ def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
     else:
         raise InvalidRequest("unsupported response protocol")
     message = {"role": "assistant", "content": content, "tool_calls": calls, **opaque}
-    return {"id": data.get("id") or "chatcmpl-" + uuid.uuid4().hex,
+    return {**evidence,
+            "id": data.get("id") or "chatcmpl-" + uuid.uuid4().hex,
             "object": "chat.completion", "provider": provider, "model": model,
             "choices": [{"index": 0, "message": message,
                          "finish_reason": "tool_calls" if calls and finish == "stop" else finish}],
@@ -352,6 +371,7 @@ def _normalized(provider: str, model: str, proto: str, data: dict) -> dict:
 
 def _stream_objects(proto: str, response, *, capture=None):
     """Yield normalized deltas and usage from upstream SSE or NDJSON."""
+    last_version = None
     received = 0
     event_lines = []
     while True:
@@ -435,10 +455,16 @@ def _stream_objects(proto: str, response, *, capture=None):
                         yield {"delta": {"tool_calls": [{"index": 0, "type": "function",
                             "function": {"name": part["functionCall"].get("name"),
                                          "arguments": json.dumps(part["functionCall"].get("args") or {})}}]}}
-            u = obj.get("usageMetadata") or {}
-            if u:
-                yield {"usage": {"prompt_tokens": u.get("promptTokenCount"),
-                                 "completion_tokens": u.get("candidatesTokenCount")}}
+            evidence = _gemini_evidence(obj)
+            u = evidence.get("gemini_metadata", {})
+            version = u.get("modelVersion")
+            if obj.get("usageMetadata"):
+                yield {**evidence, "usage": {"prompt_tokens": u.get("promptTokenCount"),
+                                            "completion_tokens": u.get("candidatesTokenCount")}}
+            elif version and version != last_version:
+                yield evidence
+            if version:
+                last_version = version
     # Consume a final SSE event with no blank-line terminator.
     if event_lines:
         try:
@@ -609,13 +635,15 @@ class ChatGateway:
                            "provider": provider, "model": model,
                            "choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]}
                     for event in _stream_objects(proto, response, capture=capture):
-                        if event.get("usage"):
-                            for k, v in event["usage"].items():
+                        if event.get("usage") or "gemini_metadata" in event:
+                            for k, v in event.get("usage", {}).items():
                                 if isinstance(v, int):
                                     counts[k] = v
+                            if "usage" in event:
+                                event["usage"] = dict(counts)
                             yield {"id": reply_id, "object": "chat.completion.chunk",
                                    "provider": provider, "model": model,
-                                   "choices": [], "usage": dict(counts)}
+                                   "choices": [], **event}
                         else:
                             yield {"id": reply_id, "object": "chat.completion.chunk",
                                    "provider": provider, "model": model,
