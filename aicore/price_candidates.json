@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 1,
+  "revision": 2,
   "coverage": "selected",
   "capability": "chat",
   "unit": "USD per million text tokens",
@@ -40,10 +40,10 @@
       "model": "deepseek/deepseek-v4-pro",
       "scope": "router listing only",
       "source": "https://openrouter.ai/api/v1/models",
-      "checked": "2026-12-27",
+      "checked": "2026-12-30",
       "effective": null,
-      "input": "0.89",
-      "output": "1.5069"
+      "input": "0.90",
+      "output": "1.70"
     },
     {
       "provider": "openrouter",
