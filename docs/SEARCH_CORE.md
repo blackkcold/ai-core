@@ -177,3 +177,30 @@ candidate package root. Run `swift test --filter ReaderSearchHarnessAdapterTests
 with a distinct `--scratch-path` for each build. Check that both runs execute
 a nonzero number of tests. Keep consumer source and committed resolution
 unchanged. This checks Swift compatibility independently of the HTTP API.
+
+## Swift host example for a run-wide body limit
+
+[DisclosurePortTests](../clients/swift/SearchHarnessTests/DisclosurePortTests.swift)
+uses only public Swift interfaces. Run `swift test --filter DisclosurePortTests`.
+The example lives in the test target. Existing hosts retain their own policy.
+
+1. Let the retrieval port read within `maxReadDispatches` and `maxSuccessfulPages`.
+   Admit only authorized spans in the policy and tool ports. Character limits
+   alone can admit short excerpts from many sources.
+2. Share one host guard per run across turns and any adapters that can send
+   evidence. Count the union of visible span source indices, preserving each
+   index and ID binding. A reserved source without a visible span costs no body
+   slot. Runner and Ledger already enforce stable cumulative views. The example
+   also rejects rebinding across independently constructed turns.
+3. Check the exact outbound projection. Tool output and text can carry data
+   outside the evidence map. This example rejects both and assumes trusted,
+   body-free metadata, including query, lead title, IDs and repair instructions.
+   Hosts needing richer results must authorize them separately. The guard
+   assumes trustworthy source attribution and cannot detect mislabeled text.
+4. Serialize consent changes and dispatch, check cancellation and redeem the
+   run's model permit immediately before handoff. Keep the reservation if
+   dispatch may have occurred. Revocation cannot recall in-flight bytes.
+
+The example covers a nonstreaming port in one process. Apply the same check
+before starting a streaming transport. A separate retry run needs an explicit
+host decision about consent and prior disclosures.
