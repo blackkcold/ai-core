@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1 — 2027-01-01
+
+- Include required cache hints on MCP 2026-07-28 `tools/list` responses. Legacy inventory and tool order are unchanged.
+
 ## 1.19.0 — 2026-12-30
 
 - Expose optional Gemini provider model version and native token counts in chat and SSE alongside legacy counters. No change to rates, dispatch or billing.
