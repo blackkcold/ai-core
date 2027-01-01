@@ -135,6 +135,9 @@ class MCPServer:
                 result = {}
             elif method == "tools/list":
                 result = {"tools": TOOLS}
+                if modern:
+                    # No freshness promise or reuse across authorization contexts.
+                    result.update(ttlMs=0, cacheScope="private")
             elif method == "tools/call":
                 name = params.get("name", "")
                 if not isinstance(name, str) or not name:

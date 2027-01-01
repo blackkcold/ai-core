@@ -104,6 +104,9 @@ class MCPTests(unittest.TestCase):
         self.assertEqual(discovery["resultType"], "complete")
         tools = req("tools/list", {})["result"]
         self.assertEqual(tools["resultType"], "complete")
+        self.assertEqual((tools["ttlMs"], tools["cacheScope"]), (0, "private"))
+        self.assertEqual((discovery["ttlMs"], discovery["cacheScope"]), (300000, "public"))
+        self.assertEqual(self.call("tools/list")["result"], {"tools": tools["tools"]})
         self.assertIn("free_models", [x["name"] for x in tools["tools"]])
         search = req("tools/call", {"name": "web_fetch",
             "arguments": {"url": "https://example.org/"}})["result"]
