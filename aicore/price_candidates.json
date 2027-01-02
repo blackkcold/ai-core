@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 2,
+  "revision": 3,
   "coverage": "selected",
   "capability": "chat",
   "unit": "USD per million text tokens",
@@ -34,6 +34,26 @@
       "effective": null,
       "input": "0.10",
       "output": "0.40"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "scope": "standard paid tier from 2027-01-01; uncached text input, output includes thinking",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checked": "2027-01-02",
+      "effective": null,
+      "input": "1.50",
+      "output": "7.50"
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "scope": "standard paid tier from 2027-01-01; uncached text input, output includes thinking",
+      "source": "https://ai.google.dev/gemini-api/docs/pricing",
+      "checked": "2027-01-02",
+      "effective": null,
+      "input": "1.50",
+      "output": "7.50"
     },
     {
       "provider": "openrouter",
